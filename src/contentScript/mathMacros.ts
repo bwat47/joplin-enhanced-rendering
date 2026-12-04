@@ -1,5 +1,5 @@
 import { syntaxTree } from '@codemirror/language';
-import { StateField, type EditorState } from '@codemirror/state';
+import { StateField, type EditorState, type Extension } from '@codemirror/state';
 
 import { EMPTY_MACRO_SCOPE, extractBlockMath, extractInlineMath, type MathMacroScope } from './mathRenderer';
 
@@ -75,4 +75,4 @@ export function getMathMacroScope(state: EditorState, pos: number): MathMacroSco
     return scope;
 }
 
-export const mathMacroExtension = mathMacroField;
+export const mathMacroExtension: Extension = mathMacroField;
