@@ -32,6 +32,7 @@ export interface MathExpression {
 type MathRenderResult = { ok: true; html: string } | { ok: false; error: string };
 type KatexMacros = NonNullable<KatexOptions['macros']>;
 
+const EMPTY_MACROS: Readonly<KatexMacros> = {};
 const INLINE_MATH_NODE = 'InlineMath';
 const BLOCK_MATH_NODE = 'BlockMath';
 
@@ -224,6 +225,10 @@ export function extractBlockMath(state: EditorState, node: SyntaxNodeRef): MathE
  * Joplin's viewer. Callers must copy the result, since KaTeX adds `\gdef` macros to it.
  */
 function getScopeMacros(scope: MathMacroScope): Readonly<KatexMacros> {
+    if (scope.definitions.length === 0) {
+        return EMPTY_MACROS;
+    }
+
     const cached = macroCache.get(scope.key);
     if (cached) {
         return cached;
@@ -235,6 +240,7 @@ function getScopeMacros(scope: MathMacroScope): Readonly<KatexMacros> {
             // Display mode accepts every environment, so a definition is never rejected by mode.
             renderToString(definition, {
                 displayMode: true,
+                output: 'mathml',
                 macros,
                 throwOnError: true,
                 trust: false,
