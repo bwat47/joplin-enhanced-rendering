@@ -37,6 +37,10 @@ Install from Joplin's plugin manager, or install the `.jpl` file manually:
 
 - Math rendering requires "Enable math expressions (wysiwyg: yes)" to be enabled under Tools | Options | Markdown (otherwise the syntax tree nodes for math aren't available in the editor).
 
+- As in Joplin's Markdown viewer, macros defined with `\gdef` (or `\global\def`, `\xdef`) are available to all math after the definition in the same note. Math that only defines macros is shown as muted source text so it stays visible and clickable. `\def` and `\newcommand` only apply within their own expression.
+
+- KaTeX commands that require trust, such as `\htmlId`, `\htmlClass`, and `\href`, are not rendered.
+
 - Mermaid diagrams can appear differently than in the Markdown viewer due to the different library being used to render them.
 
 ## Development

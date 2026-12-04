@@ -1,11 +1,23 @@
 import type { EditorState } from '@codemirror/state';
 import { WidgetType, type EditorView } from '@codemirror/view';
 import type { SyntaxNodeRef } from '@lezer/common';
-import { ParseError, renderToString } from 'katex';
+import { ParseError, renderToString, type KatexOptions } from 'katex';
 import type { MathMarkup } from 'pele';
 
 import { logger } from '../logger';
 import { attachEditOnClick, attachPreviewPointerGuard, HEIGHT_CACHE_SIZE, LruCache } from './renderUtils';
+
+/**
+ * Global macro definitions (`\gdef`, `\xdef`, `\global\def`, ...) that precede a math expression.
+ * KaTeX replays `definitions` in order into a fresh `macros` object before rendering it.
+ */
+export interface MathMacroScope {
+    /** Identifies the definitions for render caches and widget `eq`; empty when there are none. */
+    readonly key: string;
+    readonly definitions: readonly string[];
+}
+
+export const EMPTY_MACRO_SCOPE: MathMacroScope = { key: '', definitions: [] };
 
 export interface MathExpression {
     from: number;
@@ -18,11 +30,13 @@ export interface MathExpression {
 }
 
 type MathRenderResult = { ok: true; html: string } | { ok: false; error: string };
+type KatexMacros = NonNullable<KatexOptions['macros']>;
 
 const INLINE_MATH_NODE = 'InlineMath';
 const BLOCK_MATH_NODE = 'BlockMath';
 
 const mathCache = new LruCache<string, MathRenderResult>();
+const macroCache = new LruCache<string, Readonly<KatexMacros>>();
 const mermaidMathCache = new LruCache<string, MathMarkup | null>();
 const mathHeightCache = new LruCache<string, number>(HEIGHT_CACHE_SIZE);
 
@@ -34,6 +48,7 @@ let mathProbe: HTMLDivElement | null = null;
 // fallow-ignore-next-line test-only-export -- tests reset the module-level KaTeX caches between cases
 export function clearMathRenderCache(): void {
     mathCache.clear();
+    macroCache.clear();
     mermaidMathCache.clear();
     mathHeightCache.clear();
 }
@@ -204,10 +219,48 @@ export function extractBlockMath(state: EditorState, node: SyntaxNodeRef): MathE
 }
 
 /**
- * Renders LaTeX math synchronously via KaTeX, caching results by mode and source string.
+ * Returns the macros a scope's definitions produce, replaying them in order through KaTeX.
+ * Errors in a definition are ignored, keeping whatever it defined before the error, as in
+ * Joplin's viewer. Callers must copy the result, since KaTeX adds `\gdef` macros to it.
  */
-function renderMath(tex: string, displayMode: boolean): MathRenderResult {
-    const cacheKey = `${displayMode ? 'B' : 'I'}:${tex}`;
+function getScopeMacros(scope: MathMacroScope): Readonly<KatexMacros> {
+    const cached = macroCache.get(scope.key);
+    if (cached) {
+        return cached;
+    }
+
+    const macros: KatexMacros = {};
+    for (const definition of scope.definitions) {
+        try {
+            // Display mode accepts every environment, so a definition is never rejected by mode.
+            renderToString(definition, {
+                displayMode: true,
+                macros,
+                throwOnError: true,
+                trust: false,
+                strict: 'ignore',
+            });
+        } catch (error) {
+            if (!(error instanceof ParseError)) {
+                logger.debug('Unexpected error replaying KaTeX macro definitions', error);
+            }
+        }
+    }
+
+    macroCache.set(scope.key, macros);
+    return macros;
+}
+
+/** Cache key for math rendered with `scope`'s macros. The length prefix keeps keys unambiguous. */
+function scopedKey(tex: string, scope: MathMacroScope): string {
+    return `${scope.key.length}:${scope.key}${tex}`;
+}
+
+/**
+ * Renders LaTeX math synchronously via KaTeX, caching results by mode, macro scope, and source.
+ */
+function renderMath(tex: string, displayMode: boolean, scope: MathMacroScope): MathRenderResult {
+    const cacheKey = `${displayMode ? 'B' : 'I'}:${scopedKey(tex, scope)}`;
     const cached = mathCache.get(cacheKey);
     if (cached) {
         return cached;
@@ -217,6 +270,7 @@ function renderMath(tex: string, displayMode: boolean): MathRenderResult {
     try {
         const html = renderToString(tex, {
             displayMode,
+            macros: { ...getScopeMacros(scope) },
             throwOnError: true,
             trust: false,
             strict: 'ignore',
@@ -268,6 +322,24 @@ function groupTaggedLine(container: HTMLElement): void {
 }
 
 /**
+ * Shows `tex` as muted source text in place of KaTeX output that draws nothing, such as an
+ * expression that only defines macros, so the expression stays visible and clickable.
+ *
+ * KaTeX leaves `.katex-html` without children when nothing is drawn. Invisible content such as
+ * `\phantom{x}` or `\,` still produces struts there, so it keeps rendering normally.
+ */
+function showSourceIfEmpty(container: HTMLElement, tex: string): void {
+    if (container.querySelector('.katex-html')?.childElementCount !== 0) {
+        return;
+    }
+
+    const source = container.ownerDocument.createElement(container.tagName === 'DIV' ? 'div' : 'span');
+    source.className = 'cm-enhanced-rendering-math-source';
+    source.textContent = tex;
+    container.replaceChildren(source);
+}
+
+/**
  * KaTeX math widget. Rendering is deferred until CodeMirror mounts the widget, so decorations for
  * off-screen math (e.g. every block revealed by a select-all) never run KaTeX.
  */
@@ -277,18 +349,20 @@ export class MathWidget extends WidgetType {
     /**
      * @param preview Renders a read-only live preview shown below revealed display math source
      *   instead of a click-to-edit replacement for it.
+     * @param macroScope Global macros defined by math earlier in the document.
      */
     public constructor(
         private readonly tex: string,
         private readonly displayMode: boolean,
         public readonly editOffset: number,
-        private readonly preview = false
+        private readonly preview = false,
+        private readonly macroScope: MathMacroScope = EMPTY_MACRO_SCOPE
     ) {
         super();
     }
 
     private get result(): MathRenderResult {
-        this.renderedResult ??= renderMath(this.tex, this.displayMode);
+        this.renderedResult ??= renderMath(this.tex, this.displayMode, this.macroScope);
         return this.renderedResult;
     }
 
@@ -299,12 +373,13 @@ export class MathWidget extends WidgetType {
             other.tex === this.tex &&
             other.displayMode === this.displayMode &&
             other.editOffset === this.editOffset &&
-            other.preview === this.preview
+            other.preview === this.preview &&
+            other.macroScope.key === this.macroScope.key
         );
     }
 
     public override get estimatedHeight(): number {
-        return this.displayMode ? (mathHeightCache.peek(this.tex) ?? -1) : -1;
+        return this.displayMode ? (mathHeightCache.peek(scopedKey(this.tex, this.macroScope)) ?? -1) : -1;
     }
 
     public override toDOM(view: EditorView): HTMLElement {
@@ -317,6 +392,7 @@ export class MathWidget extends WidgetType {
         const result = this.result;
         if (result.ok) {
             container.innerHTML = result.html;
+            showSourceIfEmpty(container, this.tex);
             if (this.displayMode) {
                 groupTaggedLine(container);
             }
@@ -333,7 +409,7 @@ export class MathWidget extends WidgetType {
             const win = doc.defaultView;
             win?.requestAnimationFrame(() => {
                 if (container.isConnected && container.offsetHeight > 0) {
-                    mathHeightCache.set(this.tex, container.offsetHeight);
+                    mathHeightCache.set(scopedKey(this.tex, this.macroScope), container.offsetHeight);
                 }
             });
         }

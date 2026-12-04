@@ -9,6 +9,7 @@ import {
     MathWidget,
     renderMermaidMath,
     type MathExpression,
+    type MathMacroScope,
 } from './mathRenderer';
 import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
 
@@ -63,9 +64,9 @@ describe('extractInlineMath & extractBlockMath', () => {
     });
 });
 
-function renderWidget(tex: string, displayMode: boolean): HTMLElement {
+function renderWidget(tex: string, displayMode: boolean, macroScope?: MathMacroScope): HTMLElement {
     const view = new EditorView({ parent: document.createElement('div') });
-    const element = new MathWidget(tex, displayMode, 3).toDOM(view);
+    const element = new MathWidget(tex, displayMode, 3, false, macroScope).toDOM(view);
     view.destroy();
     return element;
 }
@@ -105,15 +106,56 @@ describe('MathWidget', () => {
         expect(element.innerHTML).not.toContain('href=');
     });
 
+    it('renders with macros from its scope', () => {
+        const scope = (...definitions: string[]): MathMacroScope => ({ key: definitions.join('|'), definitions });
+        const tex = String.raw`\myR + \double{x}`;
+
+        expect(renderWidget(tex, true).dataset.renderError).toBe('true');
+
+        const element = renderWidget(
+            tex,
+            true,
+            scope(String.raw`\gdef\myR{\mathbb{R}}`, String.raw`\gdef\double#1{2#1}`)
+        );
+        expect(element.dataset.renderError).toBeUndefined();
+        expect(element.querySelector('.katex-html')?.textContent).toContain('2x');
+
+        // A failing definition keeps the macros defined before its error.
+        const partial = renderWidget(String.raw`\myR`, true, scope(String.raw`\gdef\myR{\mathbb{R}} \frac{1}`));
+        expect(partial.dataset.renderError).toBeUndefined();
+    });
+
+    it('does not leak definitions from one render into the next', () => {
+        renderWidget(String.raw`\gdef\leak{1}`, true);
+        expect(renderWidget(String.raw`\leak`, true).dataset.renderError).toBe('true');
+    });
+
+    it('shows the source of math that draws nothing, such as macro definitions', () => {
+        const tex = String.raw`\gdef\eqtag#1{\tag{#1}}`;
+        for (const displayMode of [true, false]) {
+            const element = renderWidget(tex, displayMode);
+            expect(element.querySelector('.katex')).toBeNull();
+            expect(element.querySelector('.cm-enhanced-rendering-math-source')?.textContent).toBe(tex);
+        }
+
+        for (const visible of [String.raw`\gdef\a{1} \a`, String.raw`\phantom{x}`, String.raw`\,`]) {
+            const element = renderWidget(visible, true);
+            expect(element.querySelector('.cm-enhanced-rendering-math-source')).toBeNull();
+            expect(element.querySelector('.katex')).not.toBeNull();
+        }
+    });
+
     it('implements widget equality', () => {
         const widgetA = new MathWidget('x^2', false, 1);
         const widgetB = new MathWidget('x^2', false, 1);
         const widgetC = new MathWidget('x^2', true, 2);
         const preview = new MathWidget('x^2', false, 1, true);
+        const scoped = new MathWidget('x^2', false, 1, false, { key: 'a', definitions: ['a'] });
 
         expect(widgetA.eq(widgetB)).toBe(true);
         expect(widgetA.eq(widgetC)).toBe(false);
         expect(widgetA.eq(preview)).toBe(false);
+        expect(widgetA.eq(scoped)).toBe(false);
         expect(widgetA.ignoreEvent()).toBe(true);
     });
 });

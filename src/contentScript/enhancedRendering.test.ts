@@ -191,6 +191,45 @@ describe('enhancedRenderingExtension integration', () => {
         expect(inlineErr?.querySelector('.cm-enhanced-rendering-error')?.textContent).toBe('\\frac{1}');
     });
 
+    it('shares global macros with later math and shows definition-only math as source', () => {
+        const definition = String.raw`\gdef\eqtag#1{\tag{#1}}`;
+        const doc = [
+            String.raw`Use before $\myReals$.`,
+            '',
+            `$$${definition}$$`,
+            '',
+            String.raw`Inline $\gdef\myReals{\mathbb{R}}$ then $x \in \myReals$.`,
+            '',
+            '$$',
+            String.raw`\eqtag{udq} \myReals^2`,
+            '$$',
+            '',
+            'End',
+        ].join('\n');
+        const view = track(createView(doc, doc.length));
+
+        const blocks = view.dom.querySelectorAll<HTMLElement>(RENDERED_MATH_BLOCK);
+        expect(blocks).toHaveLength(2);
+        expect(blocks[0]!.querySelector('.cm-enhanced-rendering-math-source')?.textContent).toBe(definition);
+        expect(blocks[1]!.dataset.renderError).toBeUndefined();
+        expect(blocks[1]!.querySelector('.katex-tag')?.textContent).toBe('(udq)');
+
+        const inline = view.dom.querySelectorAll<HTMLElement>('.cm-enhanced-rendering-math');
+        expect(inline).toHaveLength(3);
+        // As in Joplin's viewer, a macro is only available after its definition.
+        expect(inline[0]!.dataset.renderError).toBe('true');
+        expect(inline[1]!.querySelector('.cm-enhanced-rendering-math-source')).not.toBeNull();
+        expect(inline[2]!.dataset.renderError).toBeUndefined();
+
+        // Editing the definition re-renders the math that uses it.
+        const tagPos = doc.indexOf(String.raw`\tag{#1}`);
+        view.dispatch({ changes: { from: tagPos, to: tagPos + 4, insert: String.raw`\text` } });
+        const edited = view.dom.querySelectorAll<HTMLElement>(RENDERED_MATH_BLOCK)[1]!;
+        expect(edited.dataset.renderError).toBeUndefined();
+        expect(edited.querySelector('.katex-tag')).toBeNull();
+        expect(edited.textContent).toContain('udq');
+    });
+
     it('respects Joplin disabling math parsing while still rendering Mermaid', () => {
         const doc = 'Intro $x^2$\n\n```mermaid\nflowchart LR\n  A --> B\n```';
         const view = track(createView(doc, 0, false));
