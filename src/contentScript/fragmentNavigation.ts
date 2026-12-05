@@ -3,6 +3,7 @@ import type { EditorState, Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import type { SyntaxNodeRef } from '@lezer/common';
 
+import { logger } from '../logger';
 import { getHeadingTitle, isHeadingNode, slugifyHeading } from './headingSlug';
 import { mathFragmentNavigator } from './mathLinks';
 import { getMathMacroScope } from './mathMacros';
@@ -92,6 +93,7 @@ export function findFragmentTarget(state: EditorState, id: string): number | nul
 function scrollToFragment(view: EditorView, id: string): boolean {
     const target = findFragmentTarget(view.state, id);
     if (target === null) {
+        logger.debug(`No heading or \\htmlId matches fragment link #${id}; editing the math instead.`);
         return false;
     }
 
