@@ -11,7 +11,8 @@ import {
 } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 
-import { extractBlockMath, MathWidget } from './mathRenderer';
+import { getMathMacroScope } from './mathMacros';
+import { EMPTY_MACRO_SCOPE, extractBlockMath, MathWidget, type MathMacroScope } from './mathRenderer';
 import { extractMermaidBlock, MermaidWidget } from './mermaidRenderer';
 import { getMermaidMaxWidth, hasMermaidMaxWidthChanged } from './mermaidWidth';
 import { getRevealSelection, hasRevealSelectionChanged, isReleasingFrozenSelection } from './pointerRevealFreeze';
@@ -25,6 +26,8 @@ interface BlockEntry {
     readonly replaceFrom: number;
     readonly replaceTo: number;
     readonly editOffset: number;
+    /** Global KaTeX macros defined before the block; always empty for Mermaid. */
+    readonly macroScope: MathMacroScope;
     /** False while the selection reveals the block's source. */
     readonly rendered: boolean;
 }
@@ -48,7 +51,7 @@ function createBlockDecoration(block: BlockEntry, mermaidMaxWidth: number | null
     const widget =
         kind === 'mermaid'
             ? new MermaidWidget(source, editOffset, mermaidMaxWidth ?? undefined, preview)
-            : new MathWidget(source, true, editOffset, preview);
+            : new MathWidget(source, true, editOffset, preview, block.macroScope);
 
     return rendered
         ? Decoration.replace({ widget, block: true }).range(block.replaceFrom, block.replaceTo)
@@ -63,9 +66,16 @@ function createBlockState(blocks: readonly BlockEntry[], mermaidMaxWidth: number
 function collectBlocks(state: EditorState): BlockEntry[] {
     const blocks: BlockEntry[] = [];
     const revealSelection = getRevealSelection(state);
-    const addBlock = (kind: BlockKind, source: string, replaceFrom: number, replaceTo: number, editOffset: number) => {
+    const addBlock = (
+        kind: BlockKind,
+        source: string,
+        replaceFrom: number,
+        replaceTo: number,
+        editOffset: number,
+        macroScope = EMPTY_MACRO_SCOPE
+    ) => {
         const rendered = !rangeIntersectsSelection(revealSelection, replaceFrom, replaceTo);
-        blocks.push({ kind, source, replaceFrom, replaceTo, editOffset, rendered });
+        blocks.push({ kind, source, replaceFrom, replaceTo, editOffset, macroScope, rendered });
     };
 
     syntaxTree(state).iterate({
@@ -81,7 +91,8 @@ function collectBlocks(state: EditorState): BlockEntry[] {
             if (node.name === 'BlockMath') {
                 const expr = extractBlockMath(state, node);
                 if (expr) {
-                    addBlock('math', expr.tex, expr.replaceFrom, expr.replaceTo, expr.editOffset);
+                    const macroScope = getMathMacroScope(state, expr.from);
+                    addBlock('math', expr.tex, expr.replaceFrom, expr.replaceTo, expr.editOffset, macroScope);
                 }
                 return false;
             }

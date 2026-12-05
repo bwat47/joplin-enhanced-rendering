@@ -52,8 +52,9 @@ On desktop the dialog toolbar has an Export menu: Save as SVG, Save as PNG, Copy
 ### Renderers & Caching
 
 - **Mermaid (`mermaidRenderer.ts`, `mermaidWidth.ts`)**: Synchronously renders diagrams to responsive SVGs via Pele (with external images/links disabled for safety) and shows inline error widgets on invalid syntax. An editor-level width tracker quantizes and debounces the available width into coarse `maxWidth` buckets (reused across note switches) so narrow panes and mobile viewports get adaptive layouts without resize thrashing. Widgets render lazily when mounted, so width changes only re-render visible diagrams and keep the existing DOM when the SVG is unchanged.
-- **Math (`mathRenderer.ts`)**: Synchronously renders LaTeX via KaTeX (with untrusted commands disabled) when a widget mounts, so off-screen math never runs KaTeX. It also provides math rendering for `$$...$$` labels inside Mermaid diagrams.
-- **Caching**: Both renderers use bounded LRU caches keyed by source (and Mermaid width bucket). These, plus widget `eq`, are the only render caches; the block field holds no decoration cache of its own.
+- **Math (`mathRenderer.ts`)**: Synchronously renders LaTeX via KaTeX (with untrusted commands disabled) when a widget mounts, so off-screen math never runs KaTeX. It also provides math rendering for `$$...$$` labels inside Mermaid diagrams. Math that draws nothing, such as a macro definition, is shown as muted source text instead.
+- **Shared macros (`mathMacros.ts`)**: Joplin's viewer shares one KaTeX `macros` object across a note's math in document order, so `\gdef` in one expression defines a macro for every later one. Because widgets render lazily and out of order, a `StateField` instead records which math expressions contain global definitions (`\gdef`, `\xdef`, `\global`). Each math widget gets the definitions that precede it (its macro scope), and the renderer replays them into a fresh `macros` object before rendering. Mermaid math labels don't use shared macros.
+- **Caching**: Both renderers use bounded LRU caches keyed by source (plus macro scope for math, and width bucket for Mermaid). The replayed macros are cached per scope. These, plus widget `eq`, are the only render caches; the block field holds no decoration cache of its own.
 
 ## Module Map
 
@@ -69,6 +70,7 @@ On desktop the dialog toolbar has an Export menu: Save as SVG, Save as PNG, Copy
 | `src/contentScript/mermaidFullscreenButton.ts` | Full-screen button on Mermaid widgets and the facet that receives its requests.           |
 | `src/contentScript/mermaidWidth.ts`            | Editor-level quantized, debounced width tracker feeding Pele's adaptive `maxWidth`.       |
 | `src/contentScript/mathRenderer.ts`            | Math extraction, KaTeX rendering, Mermaid math integration, and `MathWidget`.             |
+| `src/contentScript/mathMacros.ts`              | `StateField` locating global KaTeX macro definitions and each expression's macro scope.   |
 | `src/contentScript/renderUtils.ts`             | Shared LRU cache, selection intersection checks, click-to-edit, and indentation helpers.  |
 | `src/fullscreenMessage.ts`                     | Content script → plugin message for opening a diagram full screen.                        |
 | `src/peleTheme.ts`                             | Pele CSS variables mapped to Joplin theme variables, plus fixed light/dark export colors. |

@@ -10,6 +10,7 @@ import { blockRenderingExtension } from './blockRenderingField';
 import { blockSelectionSnapFilter } from './blockSelectionSnap';
 import { BLOCK_BORDER_WIDTH_PX, BLOCK_HORIZONTAL_PADDING_PX } from './blockStyle';
 import { inlineMathPlugin } from './inlineMathPlugin';
+import { mathMacroExtension } from './mathMacros';
 import { mermaidFullscreenHandler, type MermaidFullscreenRequest } from './mermaidFullscreenButton';
 import { mermaidWidthExtension } from './mermaidWidth';
 import { pointerRevealFreezeExtension } from './pointerRevealFreeze';
@@ -174,6 +175,17 @@ const enhancedRenderingTheme = EditorView.baseTheme({
         whiteSpace: 'pre-wrap',
         wordBreak: 'break-word',
     },
+    // Source of math that draws nothing, such as macro definitions.
+    '.cm-enhanced-rendering-math-source': {
+        display: 'inline-block',
+        maxWidth: '100%',
+        color: 'var(--joplin-color-faded, rgba(128, 128, 128, 0.9))',
+        fontFamily: 'monospace',
+        fontSize: '0.9em',
+        textAlign: 'left',
+        whiteSpace: 'pre-wrap',
+        wordBreak: 'break-word',
+    },
     '.cm-enhanced-rendering-inline .cm-enhanced-rendering-error': {
         padding: '0 0.3em',
     },
@@ -184,13 +196,14 @@ const enhancedRenderingTheme = EditorView.baseTheme({
 /**
  * Combined CodeMirror 6 extension for enhanced rendering.
  *
- * Extension order matters: `blockRenderingExtension` reads `pointerRevealFreezeExtension` and
- * `mermaidWidthExtension` via `state.field(..., false)` during `create`/`update`, so both must
- * precede it.
+ * Extension order matters: `blockRenderingExtension` reads `pointerRevealFreezeExtension`,
+ * `mermaidWidthExtension`, and `mathMacroExtension` via `state.field(..., false)` during
+ * `create`/`update`, so all three must precede it.
  */
 export const enhancedRenderingExtension: Extension = [
     pointerRevealFreezeExtension,
     mermaidWidthExtension,
+    mathMacroExtension,
     blockRenderingExtension,
     blockSelectionSnapFilter,
     inlineMathPlugin,

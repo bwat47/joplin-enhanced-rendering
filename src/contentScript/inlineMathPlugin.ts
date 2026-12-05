@@ -9,6 +9,7 @@ import {
     type ViewUpdate,
 } from '@codemirror/view';
 
+import { getMathMacroScope } from './mathMacros';
 import { extractInlineMath, MathWidget } from './mathRenderer';
 import { getRevealSelection, hasRevealSelectionChanged } from './pointerRevealFreeze';
 import { rangeIntersectsSelection } from './renderUtils';
@@ -35,7 +36,13 @@ function buildInlineMathDecorations(view: EditorView): DecorationSet {
                     return;
                 }
 
-                const widget = new MathWidget(expr.tex, false, expr.editOffset);
+                const widget = new MathWidget(
+                    expr.tex,
+                    false,
+                    expr.editOffset,
+                    false,
+                    getMathMacroScope(state, expr.from)
+                );
                 decorations.push(Decoration.replace({ widget }).range(expr.replaceFrom, expr.replaceTo));
             },
         });
