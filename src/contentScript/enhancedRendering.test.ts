@@ -3,7 +3,7 @@ import { EditorView } from '@codemirror/view';
 import { vi, type Mock } from 'vitest';
 
 import type { CodeMirrorControl, ContentScriptContext } from 'api/types';
-import type { OpenMermaidFullscreenMessage } from '../fullscreenMessage';
+import type { OpenMathLinkMessage, OpenMermaidFullscreenMessage } from '../contentScriptMessages';
 import createContentScript, { enhancedRenderingExtension } from './enhancedRendering';
 import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
 import { BLOCK_PREVIEW, FULLSCREEN_BUTTON, RENDERED_MATH_BLOCK, RENDERED_MERMAID } from './testing/selectors';
@@ -75,6 +75,37 @@ describe('enhancedRendering content script', () => {
         expect(message.dark).toBe(false);
         // Clicking the button must not reveal the source for editing.
         expect(view.state.selection.main.head).toBe(DOC.length);
+
+        view.destroy();
+        parent.remove();
+    });
+
+    it('posts the URL when an external math link is Ctrl+clicked', () => {
+        const DOC = String.raw`Before $\href{https://example.com}{x}$ after`;
+        const context = createContext();
+        const addExtension = vi.fn();
+        createContentScript(context).plugin({ cm6: {}, addExtension } as unknown as CodeMirrorControl);
+
+        const parent = document.createElement('div');
+        document.body.append(parent);
+        const view = new EditorView({
+            parent,
+            state: EditorState.create({
+                doc: DOC,
+                selection: { anchor: 0 },
+                extensions: [createJoplinMarkdownExtension(), addExtension.mock.calls[0]?.[0]],
+            }),
+        });
+
+        const link = view.dom.querySelector('.cm-enhanced-rendering-math a[href]');
+        expect(link).not.toBeNull();
+        link?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+
+        expect(context.postMessage).toHaveBeenCalledExactlyOnceWith({
+            type: 'openMathLink',
+            url: 'https://example.com',
+        } satisfies OpenMathLinkMessage);
+        expect(view.state.selection.main.head).toBe(0);
 
         view.destroy();
         parent.remove();

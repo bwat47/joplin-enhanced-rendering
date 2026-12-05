@@ -3,13 +3,15 @@ import { EditorView } from '@codemirror/view';
 import 'katex/dist/katex.min.css';
 
 import type { CodeMirrorControl, ContentScriptContext, MarkdownEditorContentScriptModule } from 'api/types';
-import type { OpenMermaidFullscreenMessage } from '../fullscreenMessage';
+import type { OpenMathLinkMessage, OpenMermaidFullscreenMessage } from '../contentScriptMessages';
 import { logger } from '../logger';
 import { peleThemeVariables } from '../peleTheme';
 import { blockRenderingExtension } from './blockRenderingField';
 import { blockSelectionSnapFilter } from './blockSelectionSnap';
 import { BLOCK_BORDER_WIDTH_PX, BLOCK_HORIZONTAL_PADDING_PX } from './blockStyle';
+import { fragmentNavigationExtension } from './fragmentNavigation';
 import { inlineMathPlugin } from './inlineMathPlugin';
+import { mathLinkHandler } from './mathLinks';
 import { mathMacroExtension } from './mathMacros';
 import { mermaidFullscreenHandler, type MermaidFullscreenRequest } from './mermaidFullscreenButton';
 import { mermaidWidthExtension } from './mermaidWidth';
@@ -207,6 +209,7 @@ export const enhancedRenderingExtension: Extension = [
     blockRenderingExtension,
     blockSelectionSnapFilter,
     inlineMathPlugin,
+    fragmentNavigationExtension,
     enhancedRenderingTheme,
 ];
 
@@ -219,13 +222,25 @@ export default (context: ContentScriptContext): MarkdownEditorContentScriptModul
         });
     };
 
+    const openMathLink = (url: string): void => {
+        const message: OpenMathLinkMessage = { type: 'openMathLink', url };
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Joplin's content script channel, not window.postMessage.
+        context.postMessage(message).catch((error: unknown) => {
+            logger.error('Could not open the math link.', error);
+        });
+    };
+
     return {
         plugin: (codeMirrorWrapper: CodeMirrorControl) => {
             if (!codeMirrorWrapper.cm6) {
                 return;
             }
 
-            codeMirrorWrapper.addExtension([enhancedRenderingExtension, mermaidFullscreenHandler.of(openFullscreen)]);
+            codeMirrorWrapper.addExtension([
+                enhancedRenderingExtension,
+                mermaidFullscreenHandler.of(openFullscreen),
+                mathLinkHandler.of(openMathLink),
+            ]);
         },
         assets: () => [{ name: './enhancedRendering.css' }],
     };
