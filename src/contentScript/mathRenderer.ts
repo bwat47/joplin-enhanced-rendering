@@ -44,9 +44,9 @@ const BLOCK_MATH_NODE = 'BlockMath';
  *   content cannot collide with Joplin UI IDs, and
  * - `\href` / `\url` with the same URLs Joplin's viewer accepts ({@link isSafeMathLinkUrl}), so
  *   links render as link text instead of as KaTeX's unsupported-command fallback. Clicks are
- *   handled by `attachMathLinkHandler`: Ctrl/Cmd+click opens external links, other clicks edit.
- *   `#fragment` links are intentionally inert in the editor: they are allowed so they render as
- *   link text like in Joplin's viewer, but their `\htmlId` targets have no `id` here.
+ *   handled by `attachMathLinkHandler`: Ctrl/Cmd+click opens external links or scrolls to a
+ *   `#fragment` link's heading or `\htmlId` target, and other clicks edit. Fragment targets are
+ *   found from the note's source (`fragmentNavigation.ts`), since the `id`s are stripped here.
  *   Joplin's viewer also lists `:/<id>` note links, but KaTeX rejects their empty URL scheme
  *   before calling `trust`, so they fall back to source text in both views.
  *
@@ -388,6 +388,16 @@ function stripMathIds(container: HTMLElement): void {
     for (const element of container.querySelectorAll('[id]')) {
         element.removeAttribute('id');
     }
+}
+
+/**
+ * Whether `expr`, rendered with `scope`'s macros, contains an element with the given `id` (from
+ * `\htmlId`, possibly via a macro). Reuses the render cache, so it is cheap for math that has
+ * already been shown. `id` must be fragment-safe (letters, digits, and `-`), so it needs no escaping.
+ */
+export function mathHasHtmlId(expr: MathExpression, scope: MathMacroScope, id: string): boolean {
+    const result = renderMath(expr.tex, expr.displayMode, scope);
+    return result.ok && result.html.includes(` id="${id}"`);
 }
 
 /**

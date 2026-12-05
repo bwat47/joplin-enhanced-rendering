@@ -2,18 +2,26 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { vi } from 'vitest';
 
-import { mathLinkHandler } from './mathLinks';
+import { mathFragmentNavigator, mathLinkHandler } from './mathLinks';
 import { MathWidget } from './mathRenderer';
 
 type ClickInit = Pick<MouseEventInit, 'button' | 'ctrlKey' | 'metaKey'>;
 
-function setUp(tex: string, preview = false, withHandler = true) {
+interface SetUpOptions {
+    preview?: boolean;
+    withHandlers?: boolean;
+    /** What the fragment navigator reports, i.e. whether the fragment has a target. */
+    fragmentFound?: boolean;
+}
+
+function setUp(tex: string, { preview = false, withHandlers = true, fragmentFound = true }: SetUpOptions = {}) {
     const handler = vi.fn<(url: string) => void>();
+    const navigate = vi.fn((_view: EditorView, _id: string) => fragmentFound);
     const view = new EditorView({
         parent: document.createElement('div'),
         state: EditorState.create({
             doc: `$${tex}$`,
-            extensions: withHandler ? [mathLinkHandler.of(handler)] : [],
+            extensions: withHandlers ? [mathLinkHandler.of(handler), mathFragmentNavigator.of(navigate)] : [],
         }),
     });
     const element = new MathWidget(tex, false, 0, preview).toDOM(view);
@@ -28,7 +36,7 @@ function setUp(tex: string, preview = false, withHandler = true) {
         return event;
     };
 
-    return { view, element, link, handler, dispatchSelection, click };
+    return { view, element, link, handler, navigate, dispatchSelection, click };
 }
 
 describe('math links', () => {
@@ -48,7 +56,7 @@ describe('math links', () => {
     });
 
     it('opens \\url links in preview widgets', () => {
-        const { view, handler, click } = setUp(String.raw`\url{mailto:user@example.com}`, true);
+        const { view, handler, click } = setUp(String.raw`\url{mailto:user@example.com}`, { preview: true });
 
         click({ ctrlKey: true });
 
@@ -77,20 +85,45 @@ describe('math links', () => {
         view.destroy();
     });
 
-    it('never opens fragment links', () => {
-        const { view, link, handler, dispatchSelection, click } = setUp(String.raw`\href{#eq-1}{x}`);
-        expect(link).not.toBeNull();
+    it('navigates to fragment targets on Ctrl+click without revealing the source', () => {
+        const { view, handler, navigate, dispatchSelection, click } = setUp(String.raw`\href{#eq-1}{x}`);
 
         const event = click({ ctrlKey: true });
 
         expect(event.defaultPrevented).toBe(true);
+        expect(navigate).toHaveBeenCalledExactlyOnceWith(view, 'eq-1');
         expect(handler).not.toHaveBeenCalled();
+        expect(dispatchSelection).not.toHaveBeenCalled();
+        view.destroy();
+    });
+
+    it('does not navigate to fragments on plain clicks', () => {
+        const { view, navigate, dispatchSelection, click } = setUp(String.raw`\href{#eq-1}{x}`);
+
+        click();
+
+        expect(navigate).not.toHaveBeenCalled();
         expect(dispatchSelection).toHaveBeenCalled();
         view.destroy();
     });
 
-    it('falls through to click-to-edit when no handler is registered', () => {
-        const { view, link, dispatchSelection, click } = setUp(String.raw`\href{https://example.com}{x}`, false, false);
+    it('falls through to click-to-edit when a fragment has no target', () => {
+        const { view, navigate, dispatchSelection, click } = setUp(String.raw`\href{#missing}{x}`, {
+            fragmentFound: false,
+        });
+
+        const event = click({ ctrlKey: true });
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(navigate).toHaveBeenCalledOnce();
+        expect(dispatchSelection).toHaveBeenCalled();
+        view.destroy();
+    });
+
+    it('falls through to click-to-edit when no handlers are registered', () => {
+        const { view, link, dispatchSelection, click } = setUp(String.raw`\href{https://example.com}{x}`, {
+            withHandlers: false,
+        });
         expect(link).not.toBeNull();
 
         const event = click({ ctrlKey: true });

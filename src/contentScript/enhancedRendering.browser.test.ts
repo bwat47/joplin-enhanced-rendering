@@ -132,6 +132,51 @@ describe('enhancedRenderingExtension (browser)', () => {
         expect(view.state.selection.main.head).toBe(0);
     });
 
+    it.each([
+        ['an off-screen heading', '#far-away-section', '## Far away section'],
+        ['off-screen math with a macro \\htmlId', '#udq', '$$'],
+    ])('scrolls to %s when a math fragment link is Ctrl+clicked', async (_name, url, targetLineText) => {
+        const filler = Array.from({ length: 80 }, (_, i) => `Filler line ${i + 1}`).join('\n\n');
+        const doc = [
+            String.raw`$\gdef\eqtag#1{\tag{\htmlId{#1}{\text{#1}}}}$`,
+            '',
+            String.raw`Jump: $\href{${url}}{\text{go}}$`,
+            '',
+            filler,
+            '',
+            '## Far away section',
+            '',
+            '$$',
+            String.raw`\eqtag{udq} x^2 + y^2`,
+            '$$',
+            '',
+            // Enough content after the target that it can scroll to the top of the viewport.
+            filler,
+        ].join('\n');
+        const view = track(
+            createBrowserView(doc, doc.length, [
+                EditorView.theme({
+                    '&': { height: '400px' },
+                    '& .cm-scroller': { overflow: 'auto' },
+                }),
+            ])
+        );
+        view.scrollDOM.scrollTop = 0;
+        await nextFrames();
+
+        const link = view.dom.querySelector<HTMLAnchorElement>(`.cm-enhanced-rendering-math a[href="${url}"]`);
+        expect(link).not.toBeNull();
+        await userEvent.click(link!, { modifiers: ['ControlOrMeta'] });
+        await nextFrames();
+
+        const targetLine = view.state.doc.line(doc.split('\n').indexOf(targetLineText) + 1);
+        const targetTop = view.lineBlockAt(targetLine.from).top;
+        expect(view.scrollDOM.scrollTop).toBeGreaterThan(0);
+        expect(Math.abs(view.scrollDOM.scrollTop - targetTop)).toBeLessThan(20);
+        // Following the link must not move the cursor or reveal the link's source.
+        expect(view.state.selection.main.head).toBe(doc.length);
+    });
+
     it('opens a diagram full screen on tap and cancels the tap so no keyboard or click follows', () => {
         const doc = '```mermaid\nflowchart LR\n  A --> B\n```\n\nFooter';
         const requests: MermaidFullscreenRequest[] = [];

@@ -39,7 +39,7 @@ Install from Joplin's plugin manager, or install the `.jpl` file manually:
 
 - As in Joplin's Markdown viewer, macros defined with `\gdef` (or `\global\def`, `\xdef`) are available to all math after the definition in the same note. Math that only defines macros is shown as muted source text so it stays visible and clickable. `\def` and `\newcommand` only apply within their own expression.
 
-- KaTeX `\htmlId`, `\href`, and `\url` are supported. Links accept the same URLs as Joplin's Markdown viewer (`http(s)`, `mailto:`, `joplin://`, and `#fragment`); Ctrl+click (Cmd+click on macOS) opens external links, and a plain click edits the math as usual. `#fragment` links don't navigate in the editor. Other commands that require trust, such as `\htmlClass`, `\htmlStyle`, `\htmlData`, and `\includegraphics`, are not rendered.
+- KaTeX `\htmlId`, `\href`, and `\url` are supported. Links accept the same URLs as Joplin's Markdown viewer (`http(s)`, `mailto:`, `joplin://`, and `#fragment`); Ctrl+click (Cmd+click on macOS) opens external links or scrolls to a `#fragment` link's target (a heading or an `\htmlId`), and a plain click edits the math as usual. Other commands that require trust, such as `\htmlClass`, `\htmlStyle`, `\htmlData`, and `\includegraphics`, are not rendered.
 
 - Mermaid diagrams can appear differently than in the Markdown viewer due to the different library being used to render them.
 

@@ -9,6 +9,7 @@ import { peleThemeVariables } from '../peleTheme';
 import { blockRenderingExtension } from './blockRenderingField';
 import { blockSelectionSnapFilter } from './blockSelectionSnap';
 import { BLOCK_BORDER_WIDTH_PX, BLOCK_HORIZONTAL_PADDING_PX } from './blockStyle';
+import { fragmentNavigationExtension } from './fragmentNavigation';
 import { inlineMathPlugin } from './inlineMathPlugin';
 import { mathLinkHandler } from './mathLinks';
 import { mathMacroExtension } from './mathMacros';
@@ -208,6 +209,7 @@ export const enhancedRenderingExtension: Extension = [
     blockRenderingExtension,
     blockSelectionSnapFilter,
     inlineMathPlugin,
+    fragmentNavigationExtension,
     enhancedRenderingTheme,
 ];
 

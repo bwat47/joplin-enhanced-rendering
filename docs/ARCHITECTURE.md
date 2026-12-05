@@ -52,42 +52,44 @@ On desktop the dialog toolbar has an Export menu: Save as SVG, Save as PNG, Copy
 ### Renderers & Caching
 
 - **Mermaid (`mermaidRenderer.ts`, `mermaidWidth.ts`)**: Synchronously renders diagrams to responsive SVGs via Pele (with external images/links disabled for safety) and shows inline error widgets on invalid syntax. An editor-level width tracker quantizes and debounces the available width into coarse `maxWidth` buckets (reused across note switches) so narrow panes and mobile viewports get adaptive layouts without resize thrashing. Widgets render lazily when mounted, so width changes only re-render visible diagrams and keep the existing DOM when the SVG is unchanged.
-- **Math (`mathRenderer.ts`)**: Synchronously renders LaTeX via KaTeX when a widget mounts, so off-screen math never runs KaTeX. A restrictive `trust` callback allows only `\htmlId` (whose `id` attribute is stripped from the editor DOM to avoid collisions with Joplin's UI) and `\href`/`\url` with the URLs Joplin's viewer accepts (`mathLinkUrl.ts`); `\htmlStyle`, `\htmlClass` (which could add editor classes to note content), `\htmlData`, and `\includegraphics` stay disabled. In the editor, Ctrl/Cmd+click on an external math link passes its URL to the `mathLinkHandler` facet (`mathLinks.ts`); `enhancedRendering.ts` forwards it with `context.postMessage`, and the plugin checks the URL again before opening it with Joplin's `openItem` command. Other clicks on links edit the source as usual, and `#fragment` links are never opened. It also provides math rendering for `$$...$$` labels inside Mermaid diagrams. Math that draws nothing, such as a macro definition, is shown as muted source text instead.
+- **Math (`mathRenderer.ts`)**: Synchronously renders LaTeX via KaTeX when a widget mounts, so off-screen math never runs KaTeX. A restrictive `trust` callback allows only `\htmlId` (whose `id` attribute is stripped from the editor DOM to avoid collisions with Joplin's UI) and `\href`/`\url` with the URLs Joplin's viewer accepts (`mathLinkUrl.ts`); `\htmlStyle`, `\htmlClass` (which could add editor classes to note content), `\htmlData`, and `\includegraphics` stay disabled. In the editor, Ctrl/Cmd+click on an external math link passes its URL to the `mathLinkHandler` facet (`mathLinks.ts`); `enhancedRendering.ts` forwards it with `context.postMessage`, and the plugin checks the URL again before opening it with Joplin's `openItem` command. Ctrl/Cmd+click on a `#fragment` link goes to the `mathFragmentNavigator` facet instead: `fragmentNavigation.ts` finds the target from the note's source, as Joplin's viewer would with `getElementById` (the first heading whose anchor matches, using fork-uslug slugs de-duplicated like markdown-it-anchor in `headingSlug.ts`, or the first math whose `\htmlId` matches, rendering only math that mentions `\htmlId` directly or through shared macros), and scrolls the editor to it. Other clicks on links, and Ctrl/Cmd+clicks on links that can't be followed, edit the source as usual. It also provides math rendering for `$$...$$` labels inside Mermaid diagrams. Math that draws nothing, such as a macro definition, is shown as muted source text instead.
 - **Shared macros (`mathMacros.ts`)**: Joplin's viewer shares one KaTeX `macros` object across a note's math in document order, so `\gdef` in one expression defines a macro for every later one. Because widgets render lazily and out of order, a `StateField` instead records which math expressions contain global definitions (`\gdef`, `\xdef`, `\global`). Each math widget gets the definitions that precede it (its macro scope), and the renderer replays them into a fresh `macros` object before rendering. Mermaid math labels don't use shared macros.
 - **Caching**: Both renderers use bounded LRU caches keyed by source (plus macro scope for math, and width bucket for Mermaid). The replayed macros are cached per scope. These, plus widget `eq`, are the only render caches; the block field holds no decoration cache of its own.
 
 ## Module Map
 
-| Module                                         | Responsibility                                                                            |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `src/index.ts`                                 | Registers the CodeMirror 6 content script and the full-screen dialog with Joplin.         |
-| `src/contentScript/enhancedRendering.ts`       | Wires together extensions, light/dark theme styling, and CSS assets.                      |
-| `src/contentScript/blockRenderingField.ts`     | `StateField` for Mermaid and display math block widgets, live previews, and cursor entry. |
-| `src/contentScript/blockSelectionSnap.ts`      | Transaction filter snapping selections to cover whole rendered blocks.                    |
-| `src/contentScript/inlineMathPlugin.ts`        | Viewport-scoped `ViewPlugin` for inline `$...$` math widgets.                             |
-| `src/contentScript/pointerRevealFreeze.ts`     | Freezes reveal/collapse state during pointer drag gestures.                               |
-| `src/contentScript/mermaidRenderer.ts`         | Mermaid extraction, Pele SVG rendering, and `MermaidWidget`.                              |
-| `src/contentScript/mermaidFullscreenButton.ts` | Full-screen button on Mermaid widgets and the facet that receives its requests.           |
-| `src/contentScript/mermaidWidth.ts`            | Editor-level quantized, debounced width tracker feeding Pele's adaptive `maxWidth`.       |
-| `src/contentScript/mathRenderer.ts`            | Math extraction, KaTeX rendering, Mermaid math integration, and `MathWidget`.             |
-| `src/contentScript/mathMacros.ts`              | `StateField` locating global KaTeX macro definitions and each expression's macro scope.   |
-| `src/contentScript/renderUtils.ts`             | Shared LRU cache, selection intersection checks, click-to-edit, and indentation helpers.  |
-| `src/contentScript/mathLinks.ts`               | Click handling for `\href`/`\url` links in math and the facet that opens external links.  |
-| `src/mathLinkUrl.ts`                           | URL allowlists for math links, shared by the content script and the plugin.               |
-| `src/contentScriptMessages.ts`                 | Content script → plugin messages (diagram full screen, math links).                       |
-| `src/peleTheme.ts`                             | Pele CSS variables mapped to Joplin theme variables, plus fixed light/dark export colors. |
-| `src/fullscreenDialog/dialog.ts`               | Creates and opens the full-screen diagram dialog.                                         |
-| `src/fullscreenDialog/dialogHtml.ts`           | Dialog markup: toolbar, viewport, and themed diagram stage.                               |
-| `src/fullscreenDialog/panZoom.ts`              | Webview script for panning and zooming the diagram.                                       |
-| `src/fullscreenDialog/panZoomMath.ts`          | Pure fit, zoom, pinch, and wheel geometry.                                                |
-| `src/fullscreenDialog/exportMenu.ts`           | Webview script for the dialog's Export menu (desktop only).                               |
-| `src/fullscreenDialog/standaloneSvg.ts`        | Self-contained, recolored SVG for export, and base64 `data:` URLs.                        |
-| `src/fullscreenDialog/rasterize.ts`            | SVG to PNG canvas rendering and canvas size limits.                                       |
-| `src/fullscreenDialog/exportMessage.ts`        | Webview → plugin message for copying a diagram as HTML.                                   |
-| `src/fullscreenDialog/exportFileName.ts`       | Suggested export file name from the note title.                                           |
-| `src/exportOptions.ts`                         | Export appearance and PNG scale options, shared by settings and the webview.              |
-| `src/settings.ts`                              | Registers and reads the plugin's export settings.                                         |
-| `src/logger.ts`                                | Logging wrapper.                                                                          |
+| Module                                         | Responsibility                                                                                           |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `src/index.ts`                                 | Registers the CodeMirror 6 content script and the full-screen dialog with Joplin.                        |
+| `src/contentScript/enhancedRendering.ts`       | Wires together extensions, light/dark theme styling, and CSS assets.                                     |
+| `src/contentScript/blockRenderingField.ts`     | `StateField` for Mermaid and display math block widgets, live previews, and cursor entry.                |
+| `src/contentScript/blockSelectionSnap.ts`      | Transaction filter snapping selections to cover whole rendered blocks.                                   |
+| `src/contentScript/inlineMathPlugin.ts`        | Viewport-scoped `ViewPlugin` for inline `$...$` math widgets.                                            |
+| `src/contentScript/pointerRevealFreeze.ts`     | Freezes reveal/collapse state during pointer drag gestures.                                              |
+| `src/contentScript/mermaidRenderer.ts`         | Mermaid extraction, Pele SVG rendering, and `MermaidWidget`.                                             |
+| `src/contentScript/mermaidFullscreenButton.ts` | Full-screen button on Mermaid widgets and the facet that receives its requests.                          |
+| `src/contentScript/mermaidWidth.ts`            | Editor-level quantized, debounced width tracker feeding Pele's adaptive `maxWidth`.                      |
+| `src/contentScript/mathRenderer.ts`            | Math extraction, KaTeX rendering, Mermaid math integration, and `MathWidget`.                            |
+| `src/contentScript/mathMacros.ts`              | `StateField` locating global KaTeX macro definitions and each expression's macro scope.                  |
+| `src/contentScript/renderUtils.ts`             | Shared LRU cache, selection intersection checks, click-to-edit, and indentation helpers.                 |
+| `src/contentScript/mathLinks.ts`               | Click handling for `\href`/`\url` links in math, and the facets that follow external and fragment links. |
+| `src/contentScript/fragmentNavigation.ts`      | Finds `#fragment` link targets (headings and `\htmlId` math) and scrolls the editor to them.             |
+| `src/contentScript/headingSlug.ts`             | Heading titles and anchor slugs matching Joplin's viewer.                                                |
+| `src/mathLinkUrl.ts`                           | URL allowlists for math links, shared by the content script and the plugin.                              |
+| `src/contentScriptMessages.ts`                 | Content script → plugin messages (diagram full screen, math links).                                      |
+| `src/peleTheme.ts`                             | Pele CSS variables mapped to Joplin theme variables, plus fixed light/dark export colors.                |
+| `src/fullscreenDialog/dialog.ts`               | Creates and opens the full-screen diagram dialog.                                                        |
+| `src/fullscreenDialog/dialogHtml.ts`           | Dialog markup: toolbar, viewport, and themed diagram stage.                                              |
+| `src/fullscreenDialog/panZoom.ts`              | Webview script for panning and zooming the diagram.                                                      |
+| `src/fullscreenDialog/panZoomMath.ts`          | Pure fit, zoom, pinch, and wheel geometry.                                                               |
+| `src/fullscreenDialog/exportMenu.ts`           | Webview script for the dialog's Export menu (desktop only).                                              |
+| `src/fullscreenDialog/standaloneSvg.ts`        | Self-contained, recolored SVG for export, and base64 `data:` URLs.                                       |
+| `src/fullscreenDialog/rasterize.ts`            | SVG to PNG canvas rendering and canvas size limits.                                                      |
+| `src/fullscreenDialog/exportMessage.ts`        | Webview → plugin message for copying a diagram as HTML.                                                  |
+| `src/fullscreenDialog/exportFileName.ts`       | Suggested export file name from the note title.                                                          |
+| `src/exportOptions.ts`                         | Export appearance and PNG scale options, shared by settings and the webview.                             |
+| `src/settings.ts`                              | Registers and reads the plugin's export settings.                                                        |
+| `src/logger.ts`                                | Logging wrapper.                                                                                         |
 
 ## Build & Packaging
 
