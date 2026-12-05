@@ -64,9 +64,9 @@ describe('extractInlineMath & extractBlockMath', () => {
     });
 });
 
-function renderWidget(tex: string, displayMode: boolean, macroScope?: MathMacroScope): HTMLElement {
+function renderWidget(tex: string, displayMode: boolean, macroScope?: MathMacroScope, preview = false): HTMLElement {
     const view = new EditorView({ parent: document.createElement('div') });
-    const element = new MathWidget(tex, displayMode, 3, false, macroScope).toDOM(view);
+    const element = new MathWidget(tex, displayMode, 3, preview, macroScope).toDOM(view);
     view.destroy();
     return element;
 }
@@ -98,12 +98,78 @@ describe('MathWidget', () => {
         expect(block.querySelector('.cm-enhanced-rendering-error')!.textContent).toMatch(/^KaTeX error: /);
     });
 
-    it('disallows untrusted KaTeX commands such as \\href', () => {
-        const element = renderWidget('\\href{javascript:alert(1)}{click}', false);
+    it('renders \\htmlId bodies while stripping id attributes from the editor DOM', () => {
+        const scope: MathMacroScope = {
+            key: 'eqtag',
+            definitions: [String.raw`\gdef\eqtag#1{\tag{\htmlId{#1}{\text{#1}}}}`],
+        };
+        const element = renderWidget(String.raw`\eqtag{udq} x^2 + y^2`, true, scope);
+
         expect(element.dataset.renderError).toBeUndefined();
-        expect(element.querySelector('.katex')).not.toBeNull();
-        expect(element.querySelector('a')).toBeNull();
-        expect(element.innerHTML).not.toContain('href=');
+        expect(element.querySelector('.katex-tag')?.textContent).toBe('(udq)');
+        expect(element.querySelector('[id]')).toBeNull();
+    });
+
+    it('allows safe \\href and \\url schemes and prevents link navigation', () => {
+        const safeUrls = [
+            'https://example.com/page',
+            'http://example.com/page',
+            'mailto:user@example.com',
+            'joplin://x-callback-url/openNote?id=abc',
+            '#eq-1',
+        ];
+
+        for (const url of safeUrls) {
+            const element = renderWidget(`\\href{${url}}{click}`, false, undefined, true);
+            const anchor = element.querySelector<HTMLAnchorElement>('a[href]');
+            expect(anchor).not.toBeNull();
+            expect(anchor?.getAttribute('href')).toBe(url);
+
+            const clickEvent = new MouseEvent('click', { bubbles: true, cancelable: true });
+            anchor!.dispatchEvent(clickEvent);
+            expect(clickEvent.defaultPrevented).toBe(true);
+
+            const auxEvent = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 });
+            anchor!.dispatchEvent(auxEvent);
+            expect(auxEvent.defaultPrevented).toBe(true);
+        }
+
+        const urlWidget = renderWidget('\\url{https://example.com}', false);
+        expect(urlWidget.querySelector('a')?.getAttribute('href')).toBe('https://example.com');
+    });
+
+    it('disallows unsafe URL schemes and other untrusted KaTeX commands', () => {
+        const blockedUrls = [
+            'javascript:alert(1)',
+            'file:///etc/passwd',
+            'file://attacker.example.com/share/x.txt',
+            'vscode://foo',
+            '#sec:intro',
+            '#',
+            // KaTeX rejects the empty URL scheme of Joplin note links before calling `trust`.
+            ':/0123456789abcdef0123456789abcdef',
+        ];
+
+        for (const url of blockedUrls) {
+            const element = renderWidget(`\\href{${url}}{click}`, false);
+            expect(element.dataset.renderError).toBeUndefined();
+            expect(element.querySelector('a')).toBeNull();
+            expect(element.innerHTML).not.toContain('href=');
+        }
+
+        const htmlStyle = renderWidget('\\htmlStyle{color:red}{x}', false);
+        expect(htmlStyle.querySelector('.katex-html')?.textContent).toContain('\\htmlStyle');
+
+        const htmlClass = renderWidget('\\htmlClass{cm-editor}{x}', false);
+        expect(htmlClass.querySelector('.cm-editor')).toBeNull();
+        expect(htmlClass.querySelector('.katex-html')?.textContent).toContain('\\htmlClass');
+
+        const htmlData = renderWidget('\\htmlData{foo=bar}{x}', false);
+        expect(htmlData.querySelector('[data-foo]')).toBeNull();
+        expect(htmlData.querySelector('.katex-html')?.textContent).toContain('\\htmlData');
+
+        const image = renderWidget('\\includegraphics{https://example.com/a.png}', false);
+        expect(image.querySelector('img')).toBeNull();
     });
 
     it('renders with macros from its scope', () => {
@@ -213,5 +279,19 @@ describe('renderMermaidMath', () => {
 
     it('returns null for invalid LaTeX so Pele falls back to raw text', () => {
         expect(renderMermaidMath('\\frac{1}', 16)).toBeNull();
+    });
+
+    it('renders \\htmlId bodies without id attributes and keeps \\href disabled', () => {
+        const withId = renderMermaidMath(String.raw`\htmlId{eq1}{a + b}`, 16);
+        const withIdHtml = withId && 'html' in withId ? withId.html : '';
+        expect(withIdHtml).toContain('<mi>a</mi>');
+        expect(withIdHtml).toContain('<mi>b</mi>');
+        expect(withIdHtml).not.toContain('id=');
+
+        const withHref = renderMermaidMath(String.raw`\href{https://example.com}{link}`, 16);
+        expect(withHref).not.toBeNull();
+        const withHrefHtml = withHref && 'html' in withHref ? withHref.html : '';
+        expect(withHrefHtml).toContain(String.raw`<mtext>\href</mtext>`);
+        expect(withHrefHtml).not.toContain('href=');
     });
 });

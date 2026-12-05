@@ -1,7 +1,7 @@
 import type { EditorState } from '@codemirror/state';
 import { WidgetType, type EditorView } from '@codemirror/view';
 import type { SyntaxNodeRef } from '@lezer/common';
-import { ParseError, renderToString, type KatexOptions } from 'katex';
+import { ParseError, renderToString, type KatexOptions, type TrustContext } from 'katex';
 import type { MathMarkup } from 'pele';
 
 import { logger } from '../logger';
@@ -35,6 +35,54 @@ type KatexMacros = NonNullable<KatexOptions['macros']>;
 const EMPTY_MACROS: Readonly<KatexMacros> = {};
 const INLINE_MATH_NODE = 'InlineMath';
 const BLOCK_MATH_NODE = 'BlockMath';
+
+/**
+ * Same-page fragment links, matching Joplin's viewer.
+ *
+ * Examples: `#eq-1` and `#Section2` match; `#sec:intro`, `#a_b`, and `#` do not.
+ */
+const FRAGMENT_URL_PATTERN = /^#[a-zA-Z0-9-]+$/;
+
+/**
+ * Allows KaTeX commands that are safe for inline editor rendering:
+ * - `\htmlId`, whose `id` attribute is stripped from the editor DOM after rendering so note
+ *   content cannot collide with Joplin UI IDs, and
+ * - `\href` / `\url` with the same URLs Joplin's viewer accepts, so links render as link text
+ *   instead of as KaTeX's unsupported-command fallback (navigation is prevented in the editor).
+ *   Joplin's viewer also lists `:/<id>` note links, but KaTeX rejects their empty URL scheme
+ *   before calling `trust`, so they fall back to source text in both views.
+ *
+ * Blocks `\htmlStyle`, `\htmlData`, `\includegraphics`, and unsafe URL schemes such as
+ * `javascript:` or `file:`. `\htmlClass` is also blocked: math renders inside the editor DOM,
+ * so note content could otherwise add editor or app classes (e.g. `cm-editor`) and pick up
+ * their styles or be matched by their selectors.
+ */
+function isTrustedKatexCommand(context: TrustContext): boolean {
+    if (context.command === '\\htmlId') {
+        return true;
+    }
+
+    if (context.command !== '\\href' && context.command !== '\\url') {
+        return false;
+    }
+
+    const url = context.url.toLowerCase();
+    return (
+        url.startsWith('https://') ||
+        url.startsWith('http://') ||
+        url.startsWith('mailto:') ||
+        url.startsWith('joplin://') ||
+        FRAGMENT_URL_PATTERN.test(url)
+    );
+}
+
+/**
+ * Allows only `\htmlId` inside Mermaid math labels (links stay disabled in Mermaid SVGs, and
+ * KaTeX's MathML builder renders `\htmlId`'s body without emitting an `id` attribute).
+ */
+function isTrustedMermaidMathCommand(context: TrustContext): boolean {
+    return context.command === '\\htmlId';
+}
 
 const mathCache = new LruCache<string, MathRenderResult>();
 const macroCache = new LruCache<string, Readonly<KatexMacros>>();
@@ -104,7 +152,7 @@ export function renderMermaidMath(tex: string, size: number): MathMarkup | null 
             displayMode: true,
             output: 'mathml',
             throwOnError: true,
-            trust: false,
+            trust: isTrustedMermaidMathCommand,
             strict: 'ignore',
         });
     } catch (error) {
@@ -243,7 +291,7 @@ function getScopeMacros(scope: MathMacroScope): Readonly<KatexMacros> {
                 output: 'mathml',
                 macros,
                 throwOnError: true,
-                trust: false,
+                trust: isTrustedKatexCommand,
                 strict: 'ignore',
             });
         } catch (error) {
@@ -278,7 +326,7 @@ function renderMath(tex: string, displayMode: boolean, scope: MathMacroScope): M
             displayMode,
             macros: { ...getScopeMacros(scope) },
             throwOnError: true,
-            trust: false,
+            trust: isTrustedKatexCommand,
             strict: 'ignore',
         });
         result = { ok: true, html };
@@ -346,6 +394,28 @@ function showSourceIfEmpty(container: HTMLElement, tex: string): void {
 }
 
 /**
+ * Neutralizes DOM side effects from trusted KaTeX commands inside Joplin's main editor DOM:
+ * - removes `id` attributes emitted by `\htmlId` to prevent DOM-clobbering and duplicate IDs, and
+ * - prevents `<a href>` navigation on clicks/middle-clicks so links in widgets and previews stay
+ *   inert while click-to-edit handlers still run.
+ */
+function neutralizeMathDom(container: HTMLElement): void {
+    for (const element of container.querySelectorAll('[id]')) {
+        element.removeAttribute('id');
+    }
+
+    if (container.querySelector('a[href]')) {
+        // `attachEditOnClick` already cancels plain left clicks; this also covers preview widgets,
+        // middle-clicks, and clicks it skips (drags past the threshold, scrollbar presses).
+        const preventNavigation = (event: MouseEvent): void => {
+            event.preventDefault();
+        };
+        container.addEventListener('click', preventNavigation);
+        container.addEventListener('auxclick', preventNavigation);
+    }
+}
+
+/**
  * KaTeX math widget. Rendering is deferred until CodeMirror mounts the widget, so decorations for
  * off-screen math (e.g. every block revealed by a select-all) never run KaTeX.
  */
@@ -398,6 +468,7 @@ export class MathWidget extends WidgetType {
         const result = this.result;
         if (result.ok) {
             container.innerHTML = result.html;
+            neutralizeMathDom(container);
             showSourceIfEmpty(container, this.tex);
             if (this.displayMode) {
                 groupTaggedLine(container);
