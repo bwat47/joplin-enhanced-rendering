@@ -31,8 +31,12 @@ function collectScopeBoundaries(state: EditorState): readonly ScopeBoundary[] {
                 return undefined;
             }
 
-            const expr = extractInlineMath(state, node) ?? extractBlockMath(state, node);
-            if (expr && GLOBAL_DEFINITION_PATTERN.test(expr.tex)) {
+            if (!GLOBAL_DEFINITION_PATTERN.test(state.sliceDoc(node.from, node.to))) {
+                return false;
+            }
+
+            const expr = node.name === 'InlineMath' ? extractInlineMath(state, node) : extractBlockMath(state, node);
+            if (expr) {
                 const definitions = [...scope.definitions, expr.tex];
                 scope = { key: definitions.join(KEY_SEPARATOR), definitions };
                 boundaries.push({ pos: expr.from, scope });
