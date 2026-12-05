@@ -19,6 +19,7 @@ import { mermaidFullscreenHandler, type MermaidFullscreenRequest } from './merma
 import { clearMermaidRenderCache, MermaidWidget } from './mermaidRenderer';
 import { resetLastKnownMermaidWidth } from './mermaidWidth';
 import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
+import { resizeAndWaitForMermaidWidth } from './testing/mermaidResize';
 import { BLOCK_PREVIEW, FULLSCREEN_BUTTON, RENDERED_MATH_BLOCK, RENDERED_MERMAID } from './testing/selectors';
 
 // Match Joplin's createEditor.ts, which disables Chrome EditContext and uses contenteditable.
@@ -465,8 +466,7 @@ describe('enhancedRenderingExtension (browser)', () => {
         expect(wideWidth).toBeGreaterThan(wideHeight);
 
         // Narrow the editor container and wait for the debounced width update.
-        parent.style.width = '360px';
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await resizeAndWaitForMermaidWidth(view, parent, '360px');
 
         const narrowSvg = view.dom.querySelector<SVGSVGElement>(`${RENDERED_MERMAID} > svg.pele`)!;
         const narrowWidth = Number(narrowSvg.getAttribute('width'));
@@ -475,8 +475,7 @@ describe('enhancedRenderingExtension (browser)', () => {
         expect(narrowHeight).toBeGreaterThan(narrowWidth);
 
         // Widen back to desktop width and verify it returns to horizontal layout.
-        parent.style.width = '700px';
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await resizeAndWaitForMermaidWidth(view, parent, '700px');
 
         const restoredSvg = view.dom.querySelector<SVGSVGElement>(`${RENDERED_MERMAID} > svg.pele`)!;
         expect(Number(restoredSvg.getAttribute('width'))).toBeGreaterThan(Number(restoredSvg.getAttribute('height')));
@@ -521,8 +520,7 @@ describe('enhancedRenderingExtension (browser)', () => {
         expect(initialWidgets[1]!.estimatedHeight).toBe(-1);
 
         // Narrow the pane: only the mounted diagram re-renders; the off-screen one stays unrendered.
-        view.dom.parentElement!.style.width = '360px';
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await resizeAndWaitForMermaidWidth(view, view.dom.parentElement!, '360px');
         const narrowedWidgets = getMermaidWidgets();
         expect(narrowedWidgets).toHaveLength(2);
         expect(view.dom.querySelectorAll(RENDERED_MERMAID)).toHaveLength(1);

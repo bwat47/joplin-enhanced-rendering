@@ -12,6 +12,7 @@ import { clearMathRenderCache, MathWidget } from './mathRenderer';
 import { clearMermaidRenderCache, MermaidWidget } from './mermaidRenderer';
 import { resetLastKnownMermaidWidth } from './mermaidWidth';
 import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
+import { resizeAndWaitForMermaidWidth } from './testing/mermaidResize';
 import { RENDERED_MERMAID } from './testing/selectors';
 
 // Count real Pele and KaTeX work: the renderers call these from inside their own modules,
@@ -238,9 +239,7 @@ describe('block rendering work (browser)', () => {
         await waitForFullParse(view);
         counter.reset();
 
-        view.dom.parentElement!.style.width = '360px';
-        await new Promise((resolve) => setTimeout(resolve, 300));
-        await nextFrames();
+        await resizeAndWaitForMermaidWidth(view, view.dom.parentElement!, '360px');
 
         const mounted = view.dom.querySelectorAll(RENDERED_MERMAID).length;
         expect(mounted).toBeLessThan(blocks.length);
@@ -249,8 +248,8 @@ describe('block rendering work (browser)', () => {
     });
 
     it('keeps rendered widgets and scroll position when typing above the viewport in a long note', async () => {
-        const blocks = Array.from({ length: 60 }, (_, i) => (i % 2 === 0 ? mermaidBlock(`p${i}`) : mathBlock(`p${i}`)));
-        const filler = Array.from({ length: 20 }, (_, i) => `Filler line ${i}.`).join('\n\n');
+        const blocks = Array.from({ length: 15 }, (_, i) => (i % 2 === 0 ? mermaidBlock(`p${i}`) : mathBlock(`p${i}`)));
+        const filler = Array.from({ length: 10 }, (_, i) => `Filler line ${i}.`).join('\n\n');
         const doc = buildDoc(blocks.map((block) => `${filler}\n\n${block}`));
         const view = track(createScrollingView(doc));
         await waitForFullParse(view);
@@ -276,7 +275,10 @@ describe('block rendering work (browser)', () => {
     });
 
     it('renders each diagram at most once when rescrolling a note larger than the render cache', async () => {
-        const blocks = Array.from({ length: 220 }, (_, i) => mermaidBlock(`n${i}`));
+        // A small cache keeps the note short; `beforeEach` restores the default capacity.
+        const renderCacheSize = 20;
+        clearMermaidRenderCache(renderCacheSize);
+        const blocks = Array.from({ length: renderCacheSize + 5 }, (_, i) => mermaidBlock(`n${i}`));
         const doc = buildDoc(blocks);
         const view = track(createScrollingView(doc));
         await waitForFullParse(view);
@@ -289,8 +291,8 @@ describe('block rendering work (browser)', () => {
         await nextFrames();
         await scrollThrough(view);
 
-        // The edit rebuilt every widget, and 220 distinct diagrams overflow the 200-entry render
-        // cache, so each re-mount may render again, but never more than once.
+        // The edit rebuilt every widget, and the distinct diagrams overflow the render cache, so
+        // each re-mount may render again, but never more than once.
         const counts = counter.read();
         expect(counts.mermaidToDom).toBe(blocks.length);
         expect(counts.pele).toBeLessThanOrEqual(blocks.length);

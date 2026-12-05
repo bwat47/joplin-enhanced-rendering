@@ -27,7 +27,7 @@ const MERMAID_WIDGET_PADDING_PX = 16;
 // Matches the first whitespace-delimited token of a fenced code info string, e.g. `mermaid` in `mermaid title="Demo"`.
 const INFO_LANGUAGE_PATTERN = /^\s*(\S+)/;
 
-const mermaidCache = new LruCache<string, MermaidRenderResult>();
+let mermaidCache = new LruCache<string, MermaidRenderResult>();
 // Last rendered widget height per source at any width, used to estimate off-screen diagrams
 // whose render at the current width has not happened yet.
 const lastKnownHeights = new LruCache<string, number>(HEIGHT_CACHE_SIZE);
@@ -36,10 +36,13 @@ let widgetInstanceCounter = 0;
 
 /**
  * Clears the cached Pele render outputs (useful in tests).
+ *
+ * @param renderCacheSize Capacity of the fresh render cache; omit for the default. Tests pass a
+ * small value to overflow the cache without building hundreds of diagrams.
  */
 // fallow-ignore-next-line test-only-export -- tests reset the module-level Pele render and height caches between cases
-export function clearMermaidRenderCache(): void {
-    mermaidCache.clear();
+export function clearMermaidRenderCache(renderCacheSize?: number): void {
+    mermaidCache = new LruCache(renderCacheSize);
     lastKnownHeights.clear();
 }
 
