@@ -5,6 +5,8 @@ import { ParseError, renderToString, type KatexOptions, type TrustContext } from
 import type { MathMarkup } from 'pele';
 
 import { logger } from '../logger';
+import { isSafeMathLinkUrl } from '../mathLinkUrl';
+import { attachMathLinkHandler } from './mathLinks';
 import { attachEditOnClick, attachPreviewPointerGuard, HEIGHT_CACHE_SIZE, LruCache } from './renderUtils';
 
 /**
@@ -37,18 +39,12 @@ const INLINE_MATH_NODE = 'InlineMath';
 const BLOCK_MATH_NODE = 'BlockMath';
 
 /**
- * Same-page fragment links, matching Joplin's viewer.
- *
- * Examples: `#eq-1` and `#Section2` match; `#sec:intro`, `#a_b`, and `#` do not.
- */
-const FRAGMENT_URL_PATTERN = /^#[a-zA-Z0-9-]+$/;
-
-/**
  * Allows KaTeX commands that are safe for inline editor rendering:
  * - `\htmlId`, whose `id` attribute is stripped from the editor DOM after rendering so note
  *   content cannot collide with Joplin UI IDs, and
- * - `\href` / `\url` with the same URLs Joplin's viewer accepts, so links render as link text
- *   instead of as KaTeX's unsupported-command fallback (navigation is prevented in the editor).
+ * - `\href` / `\url` with the same URLs Joplin's viewer accepts ({@link isSafeMathLinkUrl}), so
+ *   links render as link text instead of as KaTeX's unsupported-command fallback. Clicks are
+ *   handled by `attachMathLinkHandler`: Ctrl/Cmd+click opens external links, other clicks edit.
  *   `#fragment` links are intentionally inert in the editor: they are allowed so they render as
  *   link text like in Joplin's viewer, but their `\htmlId` targets have no `id` here.
  *   Joplin's viewer also lists `:/<id>` note links, but KaTeX rejects their empty URL scheme
@@ -64,18 +60,7 @@ function isTrustedKatexCommand(context: TrustContext): boolean {
         return true;
     }
 
-    if (context.command !== '\\href' && context.command !== '\\url') {
-        return false;
-    }
-
-    const url = context.url.toLowerCase();
-    return (
-        url.startsWith('https://') ||
-        url.startsWith('http://') ||
-        url.startsWith('mailto:') ||
-        url.startsWith('joplin://') ||
-        FRAGMENT_URL_PATTERN.test(url)
-    );
+    return (context.command === '\\href' || context.command === '\\url') && isSafeMathLinkUrl(context.url);
 }
 
 /**
@@ -396,24 +381,12 @@ function showSourceIfEmpty(container: HTMLElement, tex: string): void {
 }
 
 /**
- * Neutralizes DOM side effects from trusted KaTeX commands inside Joplin's main editor DOM:
- * - removes `id` attributes emitted by `\htmlId` to prevent DOM-clobbering and duplicate IDs, and
- * - prevents `<a href>` navigation on clicks/middle-clicks so links in widgets and previews stay
- *   inert while click-to-edit handlers still run.
+ * Removes `id` attributes emitted by `\htmlId` from Joplin's main editor DOM to prevent
+ * DOM-clobbering and duplicate IDs.
  */
-function neutralizeMathDom(container: HTMLElement): void {
+function stripMathIds(container: HTMLElement): void {
     for (const element of container.querySelectorAll('[id]')) {
         element.removeAttribute('id');
-    }
-
-    if (container.querySelector('a[href]')) {
-        // `attachEditOnClick` already cancels plain left clicks; this also covers preview widgets,
-        // middle-clicks, and clicks it skips (drags past the threshold, scrollbar presses).
-        const preventNavigation = (event: MouseEvent): void => {
-            event.preventDefault();
-        };
-        container.addEventListener('click', preventNavigation);
-        container.addEventListener('auxclick', preventNavigation);
     }
 }
 
@@ -470,7 +443,8 @@ export class MathWidget extends WidgetType {
         const result = this.result;
         if (result.ok) {
             container.innerHTML = result.html;
-            neutralizeMathDom(container);
+            stripMathIds(container);
+            attachMathLinkHandler(container, view);
             showSourceIfEmpty(container, this.tex);
             if (this.displayMode) {
                 groupTaggedLine(container);

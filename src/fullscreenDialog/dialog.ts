@@ -5,8 +5,8 @@
 
 import joplin from 'api';
 import type { ViewHandle } from 'api/types';
+import type { OpenMermaidFullscreenMessage } from '../contentScriptMessages';
 import { DEFAULT_EXPORT_OPTIONS, type ExportOptions } from '../exportOptions';
-import type { OpenMermaidFullscreenMessage } from '../fullscreenMessage';
 import { logger } from '../logger';
 import { readExportSettings } from '../settings';
 import { renderFullscreenDialogHtml, type DialogExportConfig } from './dialogHtml';
