@@ -49,6 +49,8 @@ const FRAGMENT_URL_PATTERN = /^#[a-zA-Z0-9-]+$/;
  *   content cannot collide with Joplin UI IDs, and
  * - `\href` / `\url` with the same URLs Joplin's viewer accepts, so links render as link text
  *   instead of as KaTeX's unsupported-command fallback (navigation is prevented in the editor).
+ *   `#fragment` links are intentionally inert in the editor: they are allowed so they render as
+ *   link text like in Joplin's viewer, but their `\htmlId` targets have no `id` here.
  *   Joplin's viewer also lists `:/<id>` note links, but KaTeX rejects their empty URL scheme
  *   before calling `trust`, so they fall back to source text in both views.
  *
