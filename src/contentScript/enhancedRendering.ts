@@ -22,7 +22,8 @@ import { enhancedRenderingTheme } from './theme';
  * Extension order matters: `blockRenderingExtension` reads `pointerRevealFreezeExtension`,
  * `blockWidthExtension`, and `mathMacroExtension` via `state.field(..., false)` during
  * `create`/`update`, so all three must precede it. `blockNavigationFilter` and
- * `blockSelectionSnapFilter` read the blocks it renders, and navigation runs before snapping.
+ * `blockSelectionSnapFilter` read the blocks it renders. CodeMirror runs transaction filters
+ * in reverse registration order, so snapping runs before navigation.
  */
 export const enhancedRenderingExtension: Extension = [
     pointerRevealFreezeExtension,
