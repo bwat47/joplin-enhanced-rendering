@@ -6,6 +6,7 @@ import { clearFrozenSelectionEffect } from './pointerRevealFreeze';
 
 /** Extracted metadata for a closed top-level or indented fenced code block. */
 export interface FencedBlock {
+    language: 'mermaid' | 'abc';
     from: number;
     to: number;
     replaceFrom: number;
@@ -187,11 +188,10 @@ function getFenceChildren(node: SyntaxNodeRef): {
 }
 
 /**
- * Extracts a closed fenced code block matching `language` (case-insensitive first info token)
- * from a Lezer `FencedCode` node. Returns `null` for other languages, unclosed fences,
- * blockquoted fences, or empty blocks.
+ * Extracts a closed Mermaid or ABC fence using the case-insensitive first info token.
+ * Skips unsupported languages, unclosed fences, blockquoted fences, and empty blocks.
  */
-export function extractFencedBlock(state: EditorState, node: SyntaxNodeRef, language: string): FencedBlock | null {
+export function extractFencedBlock(state: EditorState, node: SyntaxNodeRef): FencedBlock | null {
     if (node.name !== 'FencedCode') {
         return null;
     }
@@ -201,8 +201,8 @@ export function extractFencedBlock(state: EditorState, node: SyntaxNodeRef, lang
         return null;
     }
 
-    const infoMatch = INFO_LANGUAGE_PATTERN.exec(state.sliceDoc(info.from, info.to));
-    if (infoMatch?.[1]?.toLowerCase() !== language) {
+    const language = INFO_LANGUAGE_PATTERN.exec(state.sliceDoc(info.from, info.to))?.[1]?.toLowerCase();
+    if (language !== 'mermaid' && language !== 'abc') {
         return null;
     }
 
@@ -229,6 +229,7 @@ export function extractFencedBlock(state: EditorState, node: SyntaxNodeRef, lang
     }
 
     return {
+        language,
         from: node.from,
         to: node.to,
         replaceFrom: openLine.from,

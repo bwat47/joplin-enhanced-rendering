@@ -11,15 +11,15 @@ import {
 } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 
-import { AbcWidget, extractAbcBlock } from './abcRenderer';
+import { AbcWidget } from './abcRenderer';
 import { getMathMacroScope } from './mathMacros';
 import { EMPTY_MACRO_SCOPE, extractBlockMath, MathWidget, type MathMacroScope } from './mathRenderer';
-import { extractMermaidBlock, MermaidWidget } from './mermaidRenderer';
+import { MermaidWidget } from './mermaidRenderer';
 import { getMermaidMaxWidth, hasMermaidMaxWidthChanged } from './mermaidWidth';
 import { getRevealSelection, hasRevealSelectionChanged, isReleasingFrozenSelection } from './pointerRevealFreeze';
-import { rangeIntersectsSelection } from './renderUtils';
+import { extractFencedBlock, rangeIntersectsSelection, type FencedBlock } from './renderUtils';
 
-type BlockKind = 'mermaid' | 'math' | 'abc';
+type BlockKind = FencedBlock['language'] | 'math';
 
 interface BlockEntry {
     readonly kind: BlockKind;
@@ -27,7 +27,7 @@ interface BlockEntry {
     readonly replaceFrom: number;
     readonly replaceTo: number;
     readonly editOffset: number;
-    /** Global KaTeX macros defined before the block; always empty for Mermaid. */
+    /** Global KaTeX macros defined before the block; always empty for fenced blocks. */
     readonly macroScope: MathMacroScope;
     /** False while the selection reveals the block's source. */
     readonly rendered: boolean;
@@ -86,21 +86,9 @@ function collectBlocks(state: EditorState): BlockEntry[] {
     syntaxTree(state).iterate({
         enter(node) {
             if (node.name === 'FencedCode') {
-                const mermaidBlock = extractMermaidBlock(state, node);
-                if (mermaidBlock) {
-                    addBlock(
-                        'mermaid',
-                        mermaidBlock.source,
-                        mermaidBlock.replaceFrom,
-                        mermaidBlock.replaceTo,
-                        mermaidBlock.editOffset
-                    );
-                    return false;
-                }
-
-                const abcBlock = extractAbcBlock(state, node);
-                if (abcBlock) {
-                    addBlock('abc', abcBlock.source, abcBlock.replaceFrom, abcBlock.replaceTo, abcBlock.editOffset);
+                const block = extractFencedBlock(state, node);
+                if (block) {
+                    addBlock(block.language, block.source, block.replaceFrom, block.replaceTo, block.editOffset);
                 }
                 return false;
             }

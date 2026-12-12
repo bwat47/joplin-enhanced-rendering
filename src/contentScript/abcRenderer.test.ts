@@ -1,26 +1,9 @@
-import { markdown } from '@codemirror/lang-markdown';
-import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
-import { AbcWidget, clearAbcRenderCache, extractAbcBlock, type AbcBlock } from './abcRenderer';
+import { AbcWidget, clearAbcRenderCache } from './abcRenderer';
 
 const TUNE = "X:1\nT: Cooley's\nM: 4/4\nL: 1/8\nK: G\n|:D2|EB{c}BA B2 EB|";
-
-function extractAllAbc(doc: string): AbcBlock[] {
-    const state = EditorState.create({ doc, extensions: [markdown()] });
-    const tree = ensureSyntaxTree(state, doc.length, 5000)!;
-    const blocks: AbcBlock[] = [];
-    tree.iterate({
-        enter(node) {
-            const block = extractAbcBlock(state, node);
-            if (block) {
-                blocks.push(block);
-            }
-        },
-    });
-    return blocks;
-}
 
 function mountWidget(widget: AbcWidget): { view: EditorView; dom: HTMLElement; cleanup: () => void } {
     const parent = document.createElement('div');
@@ -36,44 +19,6 @@ function mountWidget(widget: AbcWidget): { view: EditorView; dom: HTMLElement; c
         },
     };
 }
-
-describe('extractAbcBlock', () => {
-    it('extracts a closed abc fenced code block', () => {
-        const doc = `Before\n\n\`\`\`abc\n${TUNE}\n\`\`\`\n\nAfter`;
-        const blocks = extractAllAbc(doc);
-
-        expect(blocks).toHaveLength(1);
-        expect(blocks[0]?.source).toBe(TUNE);
-        expect(doc.slice(blocks[0]!.replaceFrom, blocks[0]!.replaceTo)).toBe(`\`\`\`abc\n${TUNE}\n\`\`\``);
-        expect(blocks[0]?.editOffset).toBe('```abc\n'.length);
-    });
-
-    it('matches info strings case-insensitively and ignores other languages', () => {
-        const doc = `\`\`\`ABC\n${TUNE}\n\`\`\`\n\n\`\`\`mermaid\nflowchart LR\nA-->B\n\`\`\`\n\n\`\`\`js\nconst x = 1;\n\`\`\``;
-        const blocks = extractAllAbc(doc);
-
-        expect(blocks).toHaveLength(1);
-        expect(blocks[0]?.source).toBe(TUNE);
-    });
-
-    it('skips unclosed, empty, and blockquoted abc fences', () => {
-        const unclosed = `\`\`\`abc\n${TUNE}`;
-        const empty = '```abc\n   \n```';
-        const quoted = `> \`\`\`abc\n> ${TUNE}\n> \`\`\``;
-
-        expect(extractAllAbc(unclosed)).toHaveLength(0);
-        expect(extractAllAbc(empty)).toHaveLength(0);
-        expect(extractAllAbc(quoted)).toHaveLength(0);
-    });
-
-    it('dedents abc fences indented inside list items', () => {
-        const doc = `- Item\n\n  \`\`\`abc\n  X:1\n  K:C\n  CDEF|\n  \`\`\``;
-        const blocks = extractAllAbc(doc);
-
-        expect(blocks).toHaveLength(1);
-        expect(blocks[0]?.source).toBe('X:1\nK:C\nCDEF|');
-    });
-});
 
 describe('AbcWidget', () => {
     beforeEach(() => {

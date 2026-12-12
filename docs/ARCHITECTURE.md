@@ -67,13 +67,13 @@ On desktop the dialog toolbar has an Export menu: Save as SVG, Save as PNG, Copy
 | `src/contentScript/blockSelectionSnap.ts`  | Transaction filter snapping selections to cover whole rendered blocks.                                   |
 | `src/contentScript/inlineMathPlugin.ts`    | Viewport-scoped `ViewPlugin` for inline `$...$` math widgets.                                            |
 | `src/contentScript/pointerRevealFreeze.ts` | Freezes reveal/collapse state during pointer drag gestures.                                              |
-| `src/contentScript/mermaidRenderer.ts`     | Mermaid extraction, Pele SVG rendering, and `MermaidWidget`.                                             |
-| `src/contentScript/abcRenderer.ts`         | ABC extraction, JSON5 option parsing, `abcjs` SVG rendering, and `AbcWidget`.                            |
+| `src/contentScript/mermaidRenderer.ts`     | Pele SVG rendering and `MermaidWidget`.                                                                  |
+| `src/contentScript/abcRenderer.ts`         | JSON5 option parsing, `abcjs` SVG rendering, and `AbcWidget`.                                            |
 | `src/contentScript/fullscreenButton.ts`    | Full-screen button on Mermaid and ABC widgets and the facet that receives its requests.                  |
 | `src/contentScript/mermaidWidth.ts`        | Editor-level quantized, debounced width tracker feeding Pele's adaptive `maxWidth`.                      |
 | `src/contentScript/mathRenderer.ts`        | Math extraction, KaTeX rendering, Mermaid math integration, and `MathWidget`.                            |
 | `src/contentScript/mathMacros.ts`          | `StateField` locating global KaTeX macro definitions and each expression's macro scope.                  |
-| `src/contentScript/renderUtils.ts`         | Shared LRU cache, selection intersection checks, click-to-edit, and indentation helpers.                 |
+| `src/contentScript/renderUtils.ts`         | Fence extraction, indentation, LRU cache, selection intersection checks, and click-to-edit.              |
 | `src/contentScript/mathLinks.ts`           | Click handling for `\href`/`\url` links in math, and the facets that follow external and fragment links. |
 | `src/contentScript/fragmentNavigation.ts`  | Finds `#fragment` link targets (headings and `\htmlId` math) and scrolls the editor to them.             |
 | `src/contentScript/headingSlug.ts`         | Heading titles and anchor slugs matching Joplin's viewer.                                                |

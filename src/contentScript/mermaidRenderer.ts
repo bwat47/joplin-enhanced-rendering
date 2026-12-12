@@ -1,21 +1,10 @@
-import type { EditorState } from '@codemirror/state';
 import { WidgetType, type EditorView } from '@codemirror/view';
-import type { SyntaxNodeRef } from '@lezer/common';
 import { PeleError, render as renderPele } from 'pele';
 
 import { logger } from '../logger';
 import { createFullscreenButton } from './fullscreenButton';
 import { renderMermaidMath } from './mathRenderer';
-import {
-    attachEditOnClick,
-    attachPreviewPointerGuard,
-    extractFencedBlock,
-    HEIGHT_CACHE_SIZE,
-    LruCache,
-    type FencedBlock,
-} from './renderUtils';
-
-export type MermaidBlock = FencedBlock;
+import { attachEditOnClick, attachPreviewPointerGuard, HEIGHT_CACHE_SIZE, LruCache } from './renderUtils';
 
 type MermaidRenderResult = { ok: true; svg: string; width: number; height: number } | { ok: false; error: string };
 
@@ -41,14 +30,6 @@ let widgetInstanceCounter = 0;
 export function clearMermaidRenderCache(renderCacheSize?: number): void {
     mermaidCache = new LruCache(renderCacheSize);
     lastKnownHeights.clear();
-}
-
-/**
- * Extracts a closed ` ```mermaid ` fenced code block from a Lezer `FencedCode` node.
- * Returns `null` for non-Mermaid fences, unclosed fences, blockquoted fences, or empty blocks.
- */
-export function extractMermaidBlock(state: EditorState, node: SyntaxNodeRef): MermaidBlock | null {
-    return extractFencedBlock(state, node, 'mermaid');
 }
 
 function normalizeMaxWidth(maxWidth: number | undefined): number | undefined {

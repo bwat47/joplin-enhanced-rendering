@@ -1,21 +1,10 @@
-import type { EditorState } from '@codemirror/state';
 import { WidgetType, type EditorView } from '@codemirror/view';
-import type { SyntaxNodeRef } from '@lezer/common';
 import { renderAbc, type AbcVisualParams } from 'abcjs';
 import JSON5 from 'json5';
 
 import { logger } from '../logger';
 import { createFullscreenButton } from './fullscreenButton';
-import {
-    attachEditOnClick,
-    attachPreviewPointerGuard,
-    extractFencedBlock,
-    HEIGHT_CACHE_SIZE,
-    LruCache,
-    type FencedBlock,
-} from './renderUtils';
-
-export type AbcBlock = FencedBlock;
+import { attachEditOnClick, attachPreviewPointerGuard, HEIGHT_CACHE_SIZE, LruCache } from './renderUtils';
 
 type AbcRenderResult = { ok: true; svg: string; width: number; height: number } | { ok: false; error: string };
 
@@ -42,14 +31,6 @@ const lastKnownHeights = new LruCache<string, number>(HEIGHT_CACHE_SIZE);
 export function clearAbcRenderCache(renderCacheSize?: number): void {
     abcCache = new LruCache(renderCacheSize);
     lastKnownHeights.clear();
-}
-
-/**
- * Extracts a closed ` ```abc ` fenced code block from a Lezer `FencedCode` node.
- * Returns `null` for non-ABC fences, unclosed fences, blockquoted fences, or empty blocks.
- */
-export function extractAbcBlock(state: EditorState, node: SyntaxNodeRef): AbcBlock | null {
-    return extractFencedBlock(state, node, 'abc');
 }
 
 function parseAbcOptions(rawOptions: string): { ok: true; options: AbcVisualParams } | { ok: false; error: string } {
