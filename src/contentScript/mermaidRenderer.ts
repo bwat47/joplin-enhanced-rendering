@@ -3,7 +3,7 @@ import { PeleError, render as renderPele } from 'pele';
 
 import { logger } from '../logger';
 import { createFullscreenButton } from './fullscreenButton';
-import { renderMermaidMath } from './mathRenderer';
+import { clearMermaidMathCache, renderMermaidMath } from './mermaidMath';
 import { attachEditOnClick, attachPreviewPointerGuard, HEIGHT_CACHE_SIZE, LruCache } from './renderUtils';
 
 type MermaidRenderResult = { ok: true; svg: string; width: number; height: number } | { ok: false; error: string };
@@ -26,10 +26,11 @@ let widgetInstanceCounter = 0;
  * @param renderCacheSize Capacity of the fresh render cache; omit for the default. Tests pass a
  * small value to overflow the cache without building hundreds of diagrams.
  */
-// fallow-ignore-next-line test-only-export -- tests reset the module-level Pele render and height caches between cases
+// fallow-ignore-next-line test-only-export -- tests reset the module-level Pele render, height, and math label caches between cases
 export function clearMermaidRenderCache(renderCacheSize?: number): void {
     mermaidCache = new LruCache(renderCacheSize);
     lastKnownHeights.clear();
+    clearMermaidMathCache();
 }
 
 function normalizeMaxWidth(maxWidth: number | undefined): number | undefined {

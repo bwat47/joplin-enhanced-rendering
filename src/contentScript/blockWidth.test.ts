@@ -6,7 +6,7 @@ import { vi } from 'vitest';
 
 import { blockRenderingExtension } from './blockRenderingField';
 import { getBlockMaxWidth, blockWidthExtension, quantizeBlockWidth, resetLastKnownBlockWidth } from './blockWidth';
-import * as mathRenderer from './mathRenderer';
+import { clearMathWidgetCache } from './mathWidget';
 import * as mermaidRenderer from './mermaidRenderer';
 import { pointerRevealFreezeExtension } from './pointerRevealFreeze';
 import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
@@ -133,7 +133,7 @@ describe('blockWidthExtension', () => {
         vi.useFakeTimers();
         resetLastKnownBlockWidth();
         mermaidRenderer.clearMermaidRenderCache();
-        mathRenderer.clearMathRenderCache();
+        clearMathWidgetCache();
         MockResizeObserver.instances = [];
         rafCallbacks = [];
         nextFrameId = 1;

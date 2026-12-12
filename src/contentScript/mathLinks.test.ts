@@ -3,7 +3,7 @@ import { EditorView } from '@codemirror/view';
 import { vi } from 'vitest';
 
 import { mathFragmentNavigator, mathLinkHandler } from './mathLinks';
-import { MathWidget } from './mathRenderer';
+import { MathWidget } from './mathWidget';
 
 type ClickInit = Pick<MouseEventInit, 'button' | 'ctrlKey' | 'metaKey'>;
 

@@ -1,68 +1,7 @@
-import { syntaxTree } from '@codemirror/language';
-import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
-import {
-    clearMathRenderCache,
-    extractBlockMath,
-    extractInlineMath,
-    MathWidget,
-    renderMermaidMath,
-    type MathExpression,
-    type MathMacroScope,
-} from './mathRenderer';
-import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
-
-function collectMath(doc: string): { inline: MathExpression[]; block: MathExpression[] } {
-    const state = EditorState.create({
-        doc,
-        extensions: [createJoplinMarkdownExtension()],
-    });
-    const inline: MathExpression[] = [];
-    const block: MathExpression[] = [];
-    syntaxTree(state).iterate({
-        enter(node) {
-            const inlineExpr = extractInlineMath(state, node);
-            if (inlineExpr) {
-                inline.push(inlineExpr);
-            }
-            const blockExpr = extractBlockMath(state, node);
-            if (blockExpr) {
-                block.push(blockExpr);
-            }
-        },
-    });
-    return { inline, block };
-}
-
-describe('extractInlineMath & extractBlockMath', () => {
-    it('extracts inline math expressions and ignores inline code and escaped dollars', () => {
-        const doc = 'Energy $E = mc^2$, code `$x$`, escaped \\$5 and $a + b$.';
-        const { inline, block } = collectMath(doc);
-
-        expect(block).toEqual([]);
-        expect(inline.map((item) => item.tex)).toEqual(['E = mc^2', 'a + b']);
-        expect(inline.every((item) => !item.displayMode)).toBe(true);
-    });
-
-    it('extracts multi-line and single-line display block math', () => {
-        const doc = 'Before\n\n$$\n\\int_0^1 x^2\\,dx = \\frac{1}{3}\n$$\n\n$$a^2 + b^2 = c^2$$\n\nAfter';
-        const { inline, block } = collectMath(doc);
-
-        expect(inline).toEqual([]);
-        expect(block).toHaveLength(2);
-        expect(block[0]?.tex).toBe('\\int_0^1 x^2\\,dx = \\frac{1}{3}');
-        expect(block[1]?.tex).toBe('a^2 + b^2 = c^2');
-        expect(block.every((item) => item.displayMode)).toBe(true);
-    });
-
-    it('ignores unclosed, empty, and blockquoted block math', () => {
-        const cases = ['$$\nx + 1', '$$   $$', '> $$\n> x + 1\n> $$'];
-        for (const doc of cases) {
-            expect(collectMath(doc).block).toEqual([]);
-        }
-    });
-});
+import type { MathMacroScope } from './mathMacros';
+import { clearMathWidgetCache, MathWidget } from './mathWidget';
 
 function renderWidget(tex: string, displayMode: boolean, macroScope?: MathMacroScope, preview = false): HTMLElement {
     const view = new EditorView({ parent: document.createElement('div') });
@@ -73,7 +12,7 @@ function renderWidget(tex: string, displayMode: boolean, macroScope?: MathMacroS
 
 describe('MathWidget', () => {
     beforeEach(() => {
-        clearMathRenderCache();
+        clearMathWidgetCache();
     });
 
     it('renders inline and display math via KaTeX, keeping the modes apart', () => {
@@ -232,7 +171,7 @@ describe('MathWidget tagged display math', () => {
     const childClasses = (element: Element): string[] => Array.from(element.children, (child) => child.className);
 
     beforeEach(() => {
-        clearMathRenderCache();
+        clearMathWidgetCache();
     });
 
     // Guards against KaTeX markup changes: grouping silently no-ops if the expected structure changes.
@@ -258,40 +197,5 @@ describe('MathWidget tagged display math', () => {
         const element = renderBlock('x^2 + y^2');
         expect(element.querySelector('.cm-enhanced-rendering-tagged-line')).toBeNull();
         expect(childClasses(element.querySelector('.katex-html')!).every((name) => name === 'katex-base')).toBe(true);
-    });
-});
-
-describe('renderMermaidMath', () => {
-    beforeEach(() => {
-        clearMathRenderCache();
-    });
-
-    it('renders MathML markup with positive dimensions and caches results', () => {
-        const first = renderMermaidMath('\\frac{a}{b}', 16);
-        const second = renderMermaidMath('\\frac{a}{b}', 16);
-
-        expect(first).not.toBeNull();
-        expect(first && 'html' in first ? first.html : '').toContain('<math');
-        expect(first?.width).toBeGreaterThan(0);
-        expect(first?.height).toBeGreaterThan(0);
-        expect(second).toBe(first);
-    });
-
-    it('returns null for invalid LaTeX so Pele falls back to raw text', () => {
-        expect(renderMermaidMath('\\frac{1}', 16)).toBeNull();
-    });
-
-    it('renders \\htmlId bodies without id attributes and keeps \\href disabled', () => {
-        const withId = renderMermaidMath(String.raw`\htmlId{eq1}{a + b}`, 16);
-        const withIdHtml = withId && 'html' in withId ? withId.html : '';
-        expect(withIdHtml).toContain('<mi>a</mi>');
-        expect(withIdHtml).toContain('<mi>b</mi>');
-        expect(withIdHtml).not.toContain('id=');
-
-        const withHref = renderMermaidMath(String.raw`\href{https://example.com}{link}`, 16);
-        expect(withHref).not.toBeNull();
-        const withHrefHtml = withHref && 'html' in withHref ? withHref.html : '';
-        expect(withHrefHtml).toContain(String.raw`<mtext>\href</mtext>`);
-        expect(withHrefHtml).not.toContain('href=');
     });
 });

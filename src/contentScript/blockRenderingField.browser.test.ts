@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resetLastKnownBlockWidth } from './blockWidth';
 import { enhancedRenderingExtension } from './enhancedRendering';
-import { clearMathRenderCache, MathWidget } from './mathRenderer';
+import { clearMathWidgetCache, MathWidget } from './mathWidget';
 import { clearMermaidRenderCache, MermaidWidget } from './mermaidRenderer';
 import { resizeAndWaitForBlockWidth } from './testing/blockResize';
 import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
@@ -155,7 +155,7 @@ describe('block rendering work (browser)', () => {
 
     beforeEach(() => {
         clearMermaidRenderCache();
-        clearMathRenderCache();
+        clearMathWidgetCache();
         resetLastKnownBlockWidth();
         counter = createRenderCounter();
     });

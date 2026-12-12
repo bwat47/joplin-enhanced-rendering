@@ -13,8 +13,9 @@ import { Decoration, EditorView, type DecorationSet, type WidgetType } from '@co
 
 import { AbcWidget } from './abcRenderer';
 import { getBlockMaxWidth, hasBlockMaxWidthChanged } from './blockWidth';
-import { getMathMacroScope } from './mathMacros';
-import { EMPTY_MACRO_SCOPE, extractBlockMath, MathWidget, type MathMacroScope } from './mathRenderer';
+import { extractBlockMath } from './mathExtraction';
+import { EMPTY_MACRO_SCOPE, getMathMacroScope, type MathMacroScope } from './mathMacros';
+import { MathWidget } from './mathWidget';
 import { MermaidWidget } from './mermaidRenderer';
 import { getRevealSelection, hasRevealSelectionChanged, isReleasingFrozenSelection } from './pointerRevealFreeze';
 import { extractFencedBlock, rangeIntersectsSelection, type FencedBlock } from './renderUtils';

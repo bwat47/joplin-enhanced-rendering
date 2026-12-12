@@ -5,9 +5,10 @@ import type { SyntaxNodeRef } from '@lezer/common';
 
 import { logger } from '../logger';
 import { getHeadingTitle, isHeadingNode, slugifyHeading } from './headingSlug';
+import { extractBlockMath, extractInlineMath } from './mathExtraction';
 import { mathFragmentNavigator } from './mathLinks';
-import { getMathMacroScope } from './mathMacros';
-import { extractBlockMath, extractInlineMath, mathHasHtmlId, type MathMacroScope } from './mathRenderer';
+import { getMathMacroScope, type MathMacroScope } from './mathMacros';
+import { mathHasHtmlId } from './mathRenderer';
 
 /** How long to wait for the parser to reach the end of a long note before using the partial tree. */
 const PARSE_TIMEOUT_MS = 100;

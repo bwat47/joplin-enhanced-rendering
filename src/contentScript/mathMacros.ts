@@ -1,7 +1,19 @@
 import { syntaxTree } from '@codemirror/language';
 import { StateField, type EditorState, type Extension } from '@codemirror/state';
 
-import { EMPTY_MACRO_SCOPE, extractBlockMath, extractInlineMath, type MathMacroScope } from './mathRenderer';
+import { extractBlockMath, extractInlineMath } from './mathExtraction';
+
+/**
+ * Global macro definitions (`\gdef`, `\xdef`, `\global\def`, ...) that precede a math expression.
+ * KaTeX replays `definitions` in order into a fresh `macros` object before rendering it.
+ */
+export interface MathMacroScope {
+    /** Identifies the definitions for render caches and widget `eq`; empty when there are none. */
+    readonly key: string;
+    readonly definitions: readonly string[];
+}
+
+export const EMPTY_MACRO_SCOPE: MathMacroScope = { key: '', definitions: [] };
 
 interface ScopeBoundary {
     /** Document position of the defining expression. */

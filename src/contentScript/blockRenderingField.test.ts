@@ -8,7 +8,7 @@ import { vi } from 'vitest';
 import * as abcRenderer from './abcRenderer';
 import { blockRenderingExtension } from './blockRenderingField';
 import { getBlockMaxWidth, blockWidthExtension, resetLastKnownBlockWidth, setBlockMaxWidthEffect } from './blockWidth';
-import * as mathRenderer from './mathRenderer';
+import { clearMathWidgetCache } from './mathWidget';
 import * as mermaidRenderer from './mermaidRenderer';
 import { pointerRevealFreezeExtension } from './pointerRevealFreeze';
 import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
@@ -125,7 +125,7 @@ describe('blockRenderingField decoration rebuilds', () => {
 
     beforeEach(() => {
         mermaidRenderer.clearMermaidRenderCache();
-        mathRenderer.clearMathRenderCache();
+        clearMathWidgetCache();
     });
 
     afterEach(() => {
@@ -260,7 +260,7 @@ describe('blockRenderingField live previews', () => {
     beforeEach(() => {
         resetLastKnownBlockWidth();
         mermaidRenderer.clearMermaidRenderCache();
-        mathRenderer.clearMathRenderCache();
+        clearMathWidgetCache();
     });
 
     it('places a block preview widget after the closing line of each revealed block', () => {
@@ -308,7 +308,7 @@ describe('blockRenderingField Mermaid width changes', () => {
     beforeEach(() => {
         resetLastKnownBlockWidth();
         mermaidRenderer.clearMermaidRenderCache();
-        mathRenderer.clearMathRenderCache();
+        clearMathWidgetCache();
     });
 
     it('recreates Mermaid widgets at the new width and keeps math widgets equal', () => {

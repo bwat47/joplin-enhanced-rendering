@@ -9,8 +9,9 @@ import {
     type ViewUpdate,
 } from '@codemirror/view';
 
+import { extractInlineMath } from './mathExtraction';
 import { getMathMacroScope } from './mathMacros';
-import { extractInlineMath, MathWidget } from './mathRenderer';
+import { MathWidget } from './mathWidget';
 import { getRevealSelection, hasRevealSelectionChanged } from './pointerRevealFreeze';
 import { rangeIntersectsSelection } from './renderUtils';
 
