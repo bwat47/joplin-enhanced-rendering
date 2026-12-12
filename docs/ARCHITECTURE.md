@@ -27,7 +27,8 @@ CodeMirror 6 requires decorations that replace multi-line blocks to live in a `S
 
 - **Reveal on selection**: Any block or inline expression intersecting the cursor or selection reverts to raw Markdown for editing; moving the cursor out renders it again.
 - **Live block preview**: While a Mermaid, ABC, or display math block is revealed, a read-only block widget after its closing line keeps the rendered output visible below the source and updates as the source is edited. Clicks on the preview are inert so they don't move the cursor. Inline math has no preview.
-- **Click-to-edit & vertical navigation**: Clicking a rendered widget places the cursor inside its source, and a transaction filter allows vertical arrow-key movement to step cleanly into replaced blocks.
+- **Click-to-edit**: Clicking a rendered widget places the cursor inside its source.
+- **Block entry (`blockNavigation.ts`)**: A transaction filter lets the cursor enter rendered blocks. Vertical arrow-key movement (including Vim `j`/`k`) that would jump over a run of blocks lands on the nearest block's boundary instead, revealing it, and a pointer click that leaves the cursor on a block's boundary (such as a click in the side margin) moves it to the block's first source line.
 - **Whole-block selection (`blockSelectionSnap.ts`)**: A transaction filter grows any non-empty user selection range that touches a rendered block so it covers the whole block. Dragging or Shift+Arrowing into a diagram or display math block therefore selects all of it instead of ending at a hidden boundary in its source. Blocks already revealed for editing are left alone, and so are document changes, search matches, and programmatic selections.
 - **Drag stability (`pointerRevealFreeze.ts`)**: Freezes widget reveal/collapse transitions during mouse drags so dragging a selection across large diagrams or math blocks doesn't cause layout jumps mid-drag.
 
@@ -64,7 +65,8 @@ On desktop the dialog toolbar has an Export menu: Save as SVG, Save as PNG, Copy
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
 | `src/index.ts`                             | Registers the CodeMirror 6 content script and the full-screen dialog with Joplin.                        |
 | `src/contentScript/enhancedRendering.ts`   | Wires together extensions, light/dark theme styling, and CSS assets.                                     |
-| `src/contentScript/blockRenderingField.ts` | `StateField` for Mermaid, ABC, and display math block widgets, live previews, and cursor entry.          |
+| `src/contentScript/blockRenderingField.ts` | `StateField` for Mermaid, ABC, and display math block widgets and live previews.                         |
+| `src/contentScript/blockNavigation.ts`     | Transaction filter letting vertical navigation and boundary clicks enter rendered blocks.                |
 | `src/contentScript/blockSelectionSnap.ts`  | Transaction filter snapping selections to cover whole rendered blocks.                                   |
 | `src/contentScript/inlineMathPlugin.ts`    | Viewport-scoped `ViewPlugin` for inline `$...$` math widgets.                                            |
 | `src/contentScript/pointerRevealFreeze.ts` | Freezes reveal/collapse state during pointer drag gestures.                                              |

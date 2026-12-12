@@ -1,14 +1,5 @@
 import { syntaxTree } from '@codemirror/language';
-import {
-    EditorSelection,
-    EditorState,
-    StateField,
-    type Extension,
-    type Range,
-    type Text,
-    type Transaction,
-    type TransactionSpec,
-} from '@codemirror/state';
+import { StateField, type EditorSelection, type EditorState, type Extension, type Range } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet, type WidgetType } from '@codemirror/view';
 
 import { AbcWidget } from './abcRenderer';
@@ -17,7 +8,7 @@ import { extractBlockMath } from './mathExtraction';
 import { EMPTY_MACRO_SCOPE, getMathMacroScope, type MathMacroScope } from './mathMacros';
 import { MathWidget } from './mathWidget';
 import { MermaidWidget } from './mermaidRenderer';
-import { getRevealSelection, hasRevealSelectionChanged, isReleasingFrozenSelection } from './pointerRevealFreeze';
+import { getRevealSelection, hasRevealSelectionChanged } from './pointerRevealFreeze';
 import { extractFencedBlock, rangeIntersectsSelection, type FencedBlock } from './renderUtils';
 
 type BlockKind = FencedBlock['language'] | 'math';
@@ -150,6 +141,8 @@ const blockRenderingField = StateField.define<BlockRenderingState>({
 export interface RenderedBlockSpan {
     readonly from: number;
     readonly to: number;
+    /** Offset from `from` where click-to-edit places the cursor. */
+    readonly editOffset: number;
 }
 
 /** Returns the replaced ranges of every block currently drawn as a widget, in document order. */
@@ -161,145 +154,7 @@ export function getRenderedBlockSpans(state: EditorState): readonly RenderedBloc
 
     return field.blocks
         .filter((block) => block.rendered)
-        .map((block) => ({ from: block.replaceFrom, to: block.replaceTo }));
+        .map((block) => ({ from: block.replaceFrom, to: block.replaceTo, editOffset: block.editOffset }));
 }
 
-interface BlockLineSpan {
-    from: number;
-    to: number;
-    startLine: number;
-    endLine: number;
-    editOffset: number;
-}
-
-function collectBlockSpans(doc: Text, blocks: readonly BlockEntry[]): BlockLineSpan[] {
-    const spans: BlockLineSpan[] = [];
-    for (const block of blocks) {
-        if (!block.rendered) {
-            continue;
-        }
-        spans.push({
-            from: block.replaceFrom,
-            to: block.replaceTo,
-            startLine: doc.lineAt(block.replaceFrom).number,
-            endLine: doc.lineAt(block.replaceTo).number,
-            editOffset: block.editOffset,
-        });
-    }
-    return spans;
-}
-
-function findDownwardEntryPos(spans: BlockLineSpan[], oldLine: number, newLine: number): number | null {
-    const firstIndex = spans.findIndex((span) => span.startLine === oldLine + 1);
-    if (firstIndex === -1) {
-        return null;
-    }
-
-    let endLine = spans[firstIndex]!.endLine;
-    for (let i = firstIndex + 1; i < spans.length && spans[i]!.startLine === endLine + 1; i++) {
-        endLine = spans[i]!.endLine;
-    }
-
-    return newLine === endLine + 1 ? spans[firstIndex]!.from : null;
-}
-
-function findUpwardEntryPos(spans: BlockLineSpan[], oldLine: number, newLine: number): number | null {
-    const lastIndex = spans.findIndex((span) => span.endLine === oldLine - 1);
-    if (lastIndex === -1) {
-        return null;
-    }
-
-    let startLine = spans[lastIndex]!.startLine;
-    for (let i = lastIndex - 1; i >= 0 && spans[i]!.endLine === startLine - 1; i--) {
-        startLine = spans[i]!.startLine;
-    }
-
-    return newLine === startLine - 1 ? spans[lastIndex]!.to : null;
-}
-
-function findSkippedBlockEntryPos(spans: BlockLineSpan[], oldLine: number, newLine: number): number | null {
-    return newLine > oldLine
-        ? findDownwardEntryPos(spans, oldLine, newLine)
-        : findUpwardEntryPos(spans, oldLine, newLine);
-}
-
-function findBoundaryClickEditPos(spans: BlockLineSpan[], cursorPos: number, docLength: number): number | null {
-    for (const span of spans) {
-        if ((cursorPos === span.from || cursorPos === span.to) && span.editOffset > 0) {
-            return Math.min(span.from + span.editOffset, docLength);
-        }
-    }
-    return null;
-}
-
-function redirectBlockBoundaryClick(transaction: Transaction): TransactionSpec | readonly TransactionSpec[] | null {
-    if (transaction.docChanged || transaction.selection || !isReleasingFrozenSelection(transaction)) {
-        return null;
-    }
-
-    const selection = transaction.startState.selection;
-    if (selection.ranges.length !== 1 || !selection.main.empty) {
-        return null;
-    }
-
-    const doc = transaction.startState.doc;
-    const { blocks } = transaction.startState.field(blockRenderingField);
-    const editPos = findBoundaryClickEditPos(collectBlockSpans(doc, blocks), selection.main.head, doc.length);
-    if (editPos === null) {
-        return null;
-    }
-
-    return [transaction, { selection: EditorSelection.cursor(editPos) }];
-}
-
-function redirectSkippedBlockSelection(transaction: Transaction): TransactionSpec | readonly TransactionSpec[] {
-    const boundaryRedirect = redirectBlockBoundaryClick(transaction);
-    if (boundaryRedirect !== null) {
-        return boundaryRedirect;
-    }
-
-    if (
-        transaction.docChanged ||
-        !transaction.selection ||
-        !transaction.isUserEvent('select') ||
-        transaction.isUserEvent('select.pointer')
-    ) {
-        return transaction;
-    }
-
-    const oldSelection = transaction.startState.selection;
-    const newSelection = transaction.selection;
-    if (
-        oldSelection.ranges.length !== 1 ||
-        newSelection.ranges.length !== 1 ||
-        !oldSelection.main.empty ||
-        !newSelection.main.empty ||
-        newSelection.main.goalColumn === undefined
-    ) {
-        return transaction;
-    }
-
-    const doc = transaction.startState.doc;
-    const oldLine = doc.lineAt(oldSelection.main.head).number;
-    const newLine = doc.lineAt(newSelection.main.head).number;
-    if (Math.abs(newLine - oldLine) <= 1) {
-        return transaction;
-    }
-
-    const { blocks } = transaction.startState.field(blockRenderingField);
-    const entryPos = findSkippedBlockEntryPos(collectBlockSpans(doc, blocks), oldLine, newLine);
-    if (entryPos === null) {
-        return transaction;
-    }
-
-    return [transaction, { selection: EditorSelection.cursor(entryPos) }];
-}
-
-/**
- * Intercepts keyboard vertical cursor movement (ArrowDown/ArrowUp, Vim j/k) that would
- * otherwise jump completely over a `block: true` replacement widget, landing on the block's
- * boundary so it expands into raw Markdown for editing.
- */
-const blockVerticalNavigationFilter = EditorState.transactionFilter.of(redirectSkippedBlockSelection);
-
-export const blockRenderingExtension: Extension = [blockRenderingField, blockVerticalNavigationFilter];
+export const blockRenderingExtension: Extension = blockRenderingField;

@@ -6,6 +6,7 @@ import type { CodeMirrorControl, ContentScriptContext, MarkdownEditorContentScri
 import type { OpenFullscreenMessage, OpenMathLinkMessage } from '../contentScriptMessages';
 import { logger } from '../logger';
 import { peleThemeVariables } from '../peleTheme';
+import { blockNavigationFilter } from './blockNavigation';
 import { blockRenderingExtension } from './blockRenderingField';
 import { blockSelectionSnapFilter } from './blockSelectionSnap';
 import { BLOCK_BORDER_WIDTH_PX, BLOCK_HORIZONTAL_PADDING_PX } from './blockStyle';
@@ -204,13 +205,15 @@ const enhancedRenderingTheme = EditorView.baseTheme({
  *
  * Extension order matters: `blockRenderingExtension` reads `pointerRevealFreezeExtension`,
  * `blockWidthExtension`, and `mathMacroExtension` via `state.field(..., false)` during
- * `create`/`update`, so all three must precede it.
+ * `create`/`update`, so all three must precede it. `blockNavigationFilter` and
+ * `blockSelectionSnapFilter` read the blocks it renders, and navigation runs before snapping.
  */
 export const enhancedRenderingExtension: Extension = [
     pointerRevealFreezeExtension,
     blockWidthExtension,
     mathMacroExtension,
     blockRenderingExtension,
+    blockNavigationFilter,
     blockSelectionSnapFilter,
     inlineMathPlugin,
     fragmentNavigationExtension,

@@ -1,0 +1,104 @@
+import { ensureSyntaxTree } from '@codemirror/language';
+import { EditorSelection, EditorState, type Extension } from '@codemirror/state';
+
+import { blockNavigationFilter } from './blockNavigation';
+import { blockRenderingExtension } from './blockRenderingField';
+import { pointerRevealFreezeExtension } from './pointerRevealFreeze';
+import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
+
+const MERMAID = '```mermaid\nflowchart LR\n  A --> B\n```';
+const MATH = '$$\nE = mc^2\n$$';
+
+const DEFAULT_EXTENSIONS = [pointerRevealFreezeExtension, blockRenderingExtension, blockNavigationFilter];
+
+function createState(doc: string, anchor = 0, extensions: Extension[] = DEFAULT_EXTENSIONS): EditorState {
+    const state = EditorState.create({
+        doc,
+        selection: { anchor },
+        extensions: [createJoplinMarkdownExtension(), ...extensions],
+    });
+    ensureSyntaxTree(state, doc.length, 5000);
+    return state.update({}).state;
+}
+
+/** Moves the caret to the start of `line` as vertical cursor motion does, with a goal column. */
+function moveVertically(state: EditorState, line: number, userEvent = 'select'): number {
+    const pos = state.doc.line(line).from;
+    return state.update({
+        selection: EditorSelection.create([EditorSelection.cursor(pos, 0, undefined, 0)]),
+        userEvent,
+    }).state.selection.main.head;
+}
+
+describe('blockNavigationFilter', () => {
+    describe('vertical navigation', () => {
+        // Line 1: Top, lines 2-5: Mermaid, line 6: Middle, lines 7-9: math, line 10: Bottom.
+        const doc = `Top\n${MERMAID}\nMiddle\n${MATH}\nBottom`;
+        const mermaidFrom = doc.indexOf(MERMAID);
+        const mathTo = doc.indexOf(MATH) + MATH.length;
+
+        it('enters a block from above at its start instead of skipping it', () => {
+            expect(moveVertically(createState(doc, 0), 6)).toBe(mermaidFrom);
+        });
+
+        it('enters a block from below at its end instead of skipping it', () => {
+            const bottom = doc.indexOf('Bottom');
+            expect(moveVertically(createState(doc, bottom), 6)).toBe(mathTo);
+        });
+
+        it('leaves moves that land inside a block instead of past it alone', () => {
+            const top = createState(doc, 0);
+            expect(moveVertically(top, 4)).toBe(top.doc.line(4).from);
+
+            const middle = createState(doc, doc.indexOf('Middle'));
+            expect(moveVertically(middle, 3)).toBe(middle.doc.line(3).from);
+        });
+
+        it('leaves pointer, programmatic, and goal-column-free selections alone', () => {
+            const state = createState(doc, 0);
+            const middle = state.doc.line(6).from;
+
+            expect(moveVertically(state, 6, 'select.pointer')).toBe(middle);
+            expect(state.update({ selection: { anchor: middle } }).state.selection.main.head).toBe(middle);
+            expect(state.update({ selection: { anchor: middle }, userEvent: 'select' }).state.selection.main.head).toBe(
+                middle
+            );
+        });
+
+        it('leaves multi-range and non-empty selections alone', () => {
+            const state = createState(doc, 0, [EditorState.allowMultipleSelections.of(true), ...DEFAULT_EXTENSIONS]);
+            const middle = state.doc.line(6).from;
+
+            const twoCarets = state.update({
+                selection: EditorSelection.create([EditorSelection.cursor(0), EditorSelection.cursor(1)]),
+            }).state;
+            expect(moveVertically(twoCarets, 6)).toBe(middle);
+
+            const range = state.update({ selection: EditorSelection.range(0, 2) }).state;
+            expect(moveVertically(range, 6)).toBe(middle);
+        });
+
+        it('does nothing without the block rendering field', () => {
+            const state = createState(doc, 0, [blockNavigationFilter]);
+            expect(moveVertically(state, 6)).toBe(state.doc.line(6).from);
+        });
+    });
+
+    describe('adjacent blocks', () => {
+        // Line 1: Top, lines 2-5: Mermaid, lines 6-8: math, line 9: Bottom.
+        const doc = `Top\n${MERMAID}\n${MATH}\nBottom`;
+
+        it('enters the first block of a run when moving down past all of it', () => {
+            expect(moveVertically(createState(doc, 0), 9)).toBe(doc.indexOf(MERMAID));
+        });
+
+        it('enters the last block of a run when moving up past all of it', () => {
+            expect(moveVertically(createState(doc, doc.indexOf('Bottom')), 1)).toBe(doc.indexOf(MATH) + MATH.length);
+        });
+
+        it('leaves a move that stops between blocks of the run alone', () => {
+            const state = createState(doc, 0);
+            expect(moveVertically(state, 6)).toBe(state.doc.line(6).from);
+        });
+    });
+});
