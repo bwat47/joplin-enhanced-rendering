@@ -1,7 +1,8 @@
 import { ensureSyntaxTree } from '@codemirror/language';
-import { EditorSelection, EditorState, type Extension } from '@codemirror/state';
+import { EditorSelection, EditorState, type Extension, type TransactionSpec } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
 
-import { pointerRevealFreezeExtension } from '../shared/pointerRevealFreeze';
+import { clearFrozenSelectionEffect, pointerRevealFreezeExtension } from '../shared/pointerRevealFreeze';
 import { createJoplinMarkdownExtension } from '../testing/joplinMarkdownMath';
 import { blockNavigationFilter } from './blockNavigation';
 import { blockRenderingExtension } from './blockRenderingField';
@@ -99,6 +100,64 @@ describe('blockNavigationFilter', () => {
         it('leaves a move that stops between blocks of the run alone', () => {
             const state = createState(doc, 0);
             expect(moveVertically(state, 6)).toBe(state.doc.line(6).from);
+        });
+    });
+
+    describe('boundary click', () => {
+        const doc = `Top\n${MERMAID}\nMiddle\n${MATH}\nBottom`;
+        const mermaidFrom = doc.indexOf(MERMAID);
+        const mermaidTo = mermaidFrom + MERMAID.length;
+        const mermaidBody = doc.indexOf('flowchart LR');
+        const mathFrom = doc.indexOf(MATH);
+        const mathTo = mathFrom + MATH.length;
+        const mathBody = doc.indexOf('E = mc^2');
+
+        function releaseFrozenSelection(
+            pointerSelection: EditorSelection,
+            releaseSpec: TransactionSpec = { effects: clearFrozenSelectionEffect() },
+            extensions: Extension[] = DEFAULT_EXTENSIONS
+        ): EditorSelection {
+            const view = new EditorView({ state: createState(doc, 0, extensions) });
+            try {
+                view.dom.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, buttons: 1 }));
+                view.dispatch({ selection: pointerSelection, userEvent: 'select.pointer' });
+                view.dispatch(releaseSpec);
+                return view.state.selection;
+            } finally {
+                view.destroy();
+            }
+        }
+
+        it('redirects a collapsed cursor on a block opening or closing boundary to its first source line', () => {
+            expect(releaseFrozenSelection(EditorSelection.single(mermaidFrom)).main.head).toBe(mermaidBody);
+            expect(releaseFrozenSelection(EditorSelection.single(mermaidTo)).main.head).toBe(mermaidBody);
+            expect(releaseFrozenSelection(EditorSelection.single(mathFrom)).main.head).toBe(mathBody);
+            expect(releaseFrozenSelection(EditorSelection.single(mathTo)).main.head).toBe(mathBody);
+        });
+
+        it('leaves non-empty and multi-range selections on a boundary alone', () => {
+            const nonEmpty = EditorSelection.single(0, mermaidFrom);
+            expect(releaseFrozenSelection(nonEmpty).eq(nonEmpty)).toBe(true);
+
+            const multiCaret = EditorSelection.create([EditorSelection.cursor(0), EditorSelection.cursor(mermaidFrom)]);
+            const result = releaseFrozenSelection(multiCaret, undefined, [
+                EditorState.allowMultipleSelections.of(true),
+                ...DEFAULT_EXTENSIONS,
+            ]);
+            expect(result.eq(multiCaret)).toBe(true);
+        });
+
+        it('leaves non-release transactions and releases with an explicit selection alone', () => {
+            expect(releaseFrozenSelection(EditorSelection.single(mermaidFrom), {}).main.head).toBe(mermaidFrom);
+            expect(
+                releaseFrozenSelection(EditorSelection.single(mermaidFrom), {
+                    selection: EditorSelection.cursor(mermaidFrom),
+                    effects: clearFrozenSelectionEffect(),
+                }).main.head
+            ).toBe(mermaidFrom);
+
+            const unfrozen = createState(doc, mermaidFrom).update({ effects: clearFrozenSelectionEffect() }).state;
+            expect(unfrozen.selection.main.head).toBe(mermaidFrom);
         });
     });
 });
