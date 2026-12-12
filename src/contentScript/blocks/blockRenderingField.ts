@@ -29,6 +29,24 @@ interface BlockRenderingState {
     readonly decorations: DecorationSet;
 }
 
+function createBlockWidget(block: BlockEntry, maxWidth: number | null): WidgetType {
+    const editOffset = block.rendered ? block.editOffset : 0;
+    const preview = !block.rendered;
+
+    switch (block.kind) {
+        case 'math':
+            return new MathWidget(block.source, true, editOffset, preview, block.macroScope);
+        case 'mermaid':
+            return new MermaidWidget(block.source, editOffset, maxWidth ?? undefined, preview);
+        case 'abc':
+            return new AbcWidget(block.source, editOffset, maxWidth ?? undefined, preview);
+        default: {
+            const exhaustive: never = block;
+            throw new Error(`Unsupported block kind: ${String(exhaustive)}`);
+        }
+    }
+}
+
 /**
  * Creates the widget decoration for a block: a click-to-edit replacement while rendered, or a
  * read-only live preview after the closing line while revealed.
@@ -37,19 +55,8 @@ interface BlockRenderingState {
  * output, and CodeMirror keeps the mounted DOM when a new widget is `eq` to the old one.
  */
 function createBlockDecoration(block: BlockEntry, maxWidth: number | null): Range<Decoration> {
-    const { source, rendered } = block;
-    const editOffset = rendered ? block.editOffset : 0;
-    const preview = !rendered;
-    let widget: WidgetType;
-    if (block.kind === 'math') {
-        widget = new MathWidget(source, true, editOffset, preview, block.macroScope);
-    } else if (block.kind === 'mermaid') {
-        widget = new MermaidWidget(source, editOffset, maxWidth ?? undefined, preview);
-    } else {
-        widget = new AbcWidget(source, editOffset, maxWidth ?? undefined, preview);
-    }
-
-    return rendered
+    const widget = createBlockWidget(block, maxWidth);
+    return block.rendered
         ? Decoration.replace({ widget, block: true }).range(block.replaceFrom, block.replaceTo)
         : Decoration.widget({ widget, block: true, side: 1 }).range(block.replaceTo);
 }
