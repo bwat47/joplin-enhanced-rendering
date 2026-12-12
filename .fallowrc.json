@@ -7,7 +7,7 @@
         "src/fullscreenDialog/styles.css"
     ],
     "supportEntry": ["src/**/*.test.ts", "src/contentScript/testing/**/*.ts"],
-    "ignorePatterns": ["**/*.d.ts", "api/**", "src/logger.ts"],
+    "ignorePatterns": ["**/*.d.ts", "api/**"],
     "typeAware": {
         "enabled": true
     },
@@ -21,5 +21,104 @@
         "ignore": ["src/**/*.test.ts", "src/contentScript/testing/**/*.ts"],
         "maxCognitive": 15,
         "maxCyclomatic": 20
+    },
+    "boundaries": {
+        "zones": [
+            {
+                "name": "tests",
+                "patterns": ["src/**/*.test.ts", "src/contentScript/testing/**"]
+            },
+            {
+                "name": "root-shared",
+                "patterns": [
+                    "src/contentScriptMessages.ts",
+                    "src/exportOptions.ts",
+                    "src/logger.ts",
+                    "src/mathLinkUrl.ts",
+                    "src/peleTheme.ts"
+                ]
+            },
+            {
+                "name": "plugin-host",
+                "patterns": [
+                    "src/index.ts",
+                    "src/settings.ts",
+                    "src/fullscreenDialog/dialog.ts",
+                    "src/fullscreenDialog/dialogHtml.ts",
+                    "src/fullscreenDialog/exportFileName.ts"
+                ]
+            },
+            {
+                "name": "dialog-shared",
+                "patterns": [
+                    "src/fullscreenDialog/contentKind.ts",
+                    "src/fullscreenDialog/escapeAttribute.ts",
+                    "src/fullscreenDialog/exportMessage.ts"
+                ]
+            },
+            {
+                "name": "dialog-webview",
+                "patterns": [
+                    "src/fullscreenDialog/exportMenu.ts",
+                    "src/fullscreenDialog/panZoom.ts",
+                    "src/fullscreenDialog/panZoomMath.ts",
+                    "src/fullscreenDialog/rasterize.ts",
+                    "src/fullscreenDialog/standaloneSvg.ts"
+                ]
+            },
+            {
+                "name": "content-shared",
+                "patterns": ["src/contentScript/shared/*.ts"]
+            },
+            {
+                "name": "content-math",
+                "patterns": ["src/contentScript/math/*.ts"]
+            },
+            {
+                "name": "content-mermaid",
+                "patterns": ["src/contentScript/mermaid/*.ts"]
+            },
+            {
+                "name": "content-abc",
+                "patterns": ["src/contentScript/abc/*.ts"]
+            },
+            {
+                "name": "content-blocks",
+                "patterns": ["src/contentScript/blocks/*.ts"]
+            },
+            {
+                "name": "content-entry",
+                "patterns": ["src/contentScript/enhancedRendering.ts", "src/contentScript/theme.ts"]
+            }
+        ],
+        "rules": [
+            { "from": "root-shared", "allow": [] },
+            { "from": "plugin-host", "allow": ["root-shared", "dialog-shared"] },
+            { "from": "dialog-shared", "allow": ["root-shared"] },
+            { "from": "dialog-webview", "allow": ["root-shared", "dialog-shared"] },
+            { "from": "content-shared", "allow": ["root-shared"] },
+            { "from": "content-math", "allow": ["root-shared", "content-shared"] },
+            { "from": "content-mermaid", "allow": ["root-shared", "content-shared"] },
+            { "from": "content-abc", "allow": ["root-shared", "content-shared"] },
+            {
+                "from": "content-blocks",
+                "allow": ["root-shared", "content-shared", "content-math", "content-mermaid", "content-abc"]
+            },
+            {
+                "from": "content-entry",
+                "allow": [
+                    "root-shared",
+                    "content-shared",
+                    "content-math",
+                    "content-mermaid",
+                    "content-abc",
+                    "content-blocks"
+                ]
+            }
+        ],
+        "coverage": {
+            "requireAllFiles": true,
+            "allowUnmatched": ["src/fullscreenDialog/styles.css", "vitest*.config.mts"]
+        }
     }
 }

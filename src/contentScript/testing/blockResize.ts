@@ -1,7 +1,7 @@
 import type { EditorView } from '@codemirror/view';
 import { expect, vi } from 'vitest';
 
-import { getBlockMaxWidth } from '../blockWidth';
+import { getBlockMaxWidth } from '../blocks/blockWidth';
 
 /**
  * Sets `container`'s width and waits for the debounced block width bucket to change, then for
