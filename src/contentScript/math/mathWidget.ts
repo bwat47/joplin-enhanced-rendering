@@ -1,7 +1,7 @@
 import { WidgetType, type EditorView } from '@codemirror/view';
 
 import { HEIGHT_CACHE_SIZE, LruCache } from '../shared/lruCache';
-import { attachEditOnClick, attachPreviewPointerGuard } from '../shared/widgetInteraction';
+import { attachWidgetInteraction } from '../shared/widgetInteraction';
 import { attachMathLinkHandler } from './mathLinks';
 import { EMPTY_MACRO_SCOPE, type MathMacroScope } from './mathMacros';
 import { clearMathRenderCache, renderMath, scopedKey, type MathRenderResult } from './mathRenderer';
@@ -155,12 +155,7 @@ export class MathWidget extends WidgetType {
             });
         }
 
-        if (this.preview) {
-            container.classList.add('cm-enhanced-rendering-preview');
-            attachPreviewPointerGuard(container);
-        } else {
-            attachEditOnClick(container, view, this.editOffset);
-        }
+        attachWidgetInteraction(container, view, this.editOffset, this.preview);
         return container;
     }
 

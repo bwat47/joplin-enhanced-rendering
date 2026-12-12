@@ -17,7 +17,7 @@ function isOnHorizontalScrollbar(element: HTMLElement, event: MouseEvent): boole
  * Moves the CodeMirror selection inside the widget's replaced document range when clicked,
  * causing the live-preview decoration to expand back into raw Markdown for editing.
  */
-export function attachEditOnClick(element: HTMLElement, view: EditorView, editOffset: number): void {
+function attachEditOnClick(element: HTMLElement, view: EditorView, editOffset: number): void {
     let pointerDownPoint: { x: number; y: number } | null = null;
 
     element.addEventListener('mousedown', (event: MouseEvent) => {
@@ -62,10 +62,28 @@ export function attachEditOnClick(element: HTMLElement, view: EditorView, editOf
  * Makes a read-only preview widget inert to left-button presses: the editor keeps its selection and
  * focus, and the browser does not place a caret or start a native selection inside the widget.
  */
-export function attachPreviewPointerGuard(element: HTMLElement): void {
+function attachPreviewPointerGuard(element: HTMLElement): void {
     element.addEventListener('mousedown', (event: MouseEvent) => {
         if (event.button === 0 && !isOnHorizontalScrollbar(element, event)) {
             event.preventDefault();
         }
     });
+}
+
+/**
+ * Configures pointer interaction on a rendered widget: read-only previews get the preview styling
+ * class and an inert pointer guard, while replacement widgets reveal their source on click.
+ */
+export function attachWidgetInteraction(
+    element: HTMLElement,
+    view: EditorView,
+    editOffset: number,
+    preview: boolean
+): void {
+    if (preview) {
+        element.classList.add('cm-enhanced-rendering-preview');
+        attachPreviewPointerGuard(element);
+    } else {
+        attachEditOnClick(element, view, editOffset);
+    }
 }

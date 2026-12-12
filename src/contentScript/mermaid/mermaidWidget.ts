@@ -2,7 +2,7 @@ import { WidgetType, type EditorView } from '@codemirror/view';
 
 import { createFullscreenButton } from '../shared/fullscreenButton';
 import { HEIGHT_CACHE_SIZE, LruCache } from '../shared/lruCache';
-import { attachEditOnClick, attachPreviewPointerGuard } from '../shared/widgetInteraction';
+import { attachWidgetInteraction } from '../shared/widgetInteraction';
 import {
     clearMermaidRenderCache,
     normalizeMaxWidth,
@@ -126,14 +126,8 @@ export class MermaidWidget extends WidgetType {
         container.className = 'cm-enhanced-rendering-block cm-enhanced-rendering-mermaid';
         container.setAttribute('role', 'region');
         this.fillContainer(container, view);
-        if (this.preview) {
-            container.classList.add('cm-enhanced-rendering-preview');
-            container.setAttribute('aria-label', 'Mermaid diagram preview');
-            attachPreviewPointerGuard(container);
-        } else {
-            container.setAttribute('aria-label', 'Rendered Mermaid diagram');
-            attachEditOnClick(container, view, this.editOffset);
-        }
+        container.setAttribute('aria-label', this.preview ? 'Mermaid diagram preview' : 'Rendered Mermaid diagram');
+        attachWidgetInteraction(container, view, this.editOffset, this.preview);
         return container;
     }
 

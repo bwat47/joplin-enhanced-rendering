@@ -2,7 +2,7 @@ import { WidgetType, type EditorView } from '@codemirror/view';
 
 import { createFullscreenButton } from '../shared/fullscreenButton';
 import { HEIGHT_CACHE_SIZE, LruCache } from '../shared/lruCache';
-import { attachEditOnClick, attachPreviewPointerGuard } from '../shared/widgetInteraction';
+import { attachWidgetInteraction } from '../shared/widgetInteraction';
 import { clearAbcRenderCache, peekAbcRender, renderAbcSource, type AbcRenderResult } from './abcRenderer';
 
 type AbcSize = { width: number; height: number };
@@ -111,14 +111,8 @@ export class AbcWidget extends WidgetType {
         container.className = 'cm-enhanced-rendering-block cm-enhanced-rendering-abc';
         container.setAttribute('role', 'region');
         this.fillContainer(container, view);
-        if (this.preview) {
-            container.classList.add('cm-enhanced-rendering-preview');
-            container.setAttribute('aria-label', 'ABC sheet music preview');
-            attachPreviewPointerGuard(container);
-        } else {
-            container.setAttribute('aria-label', 'Rendered ABC sheet music');
-            attachEditOnClick(container, view, this.editOffset);
-        }
+        container.setAttribute('aria-label', this.preview ? 'ABC sheet music preview' : 'Rendered ABC sheet music');
+        attachWidgetInteraction(container, view, this.editOffset, this.preview);
         return container;
     }
 

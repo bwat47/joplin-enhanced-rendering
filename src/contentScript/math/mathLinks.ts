@@ -58,8 +58,8 @@ function followLink(view: EditorView, url: string): boolean {
  *   reach click-to-edit, as do Ctrl/Cmd+clicks on links that can't be followed (such as a
  *   fragment with no matching heading or `\htmlId`).
  *
- * The click listener uses the capture phase so it runs before `attachEditOnClick`'s listener on
- * the same container.
+ * The click listener uses the capture phase so it runs before `attachWidgetInteraction`'s
+ * click-to-edit listener on the same container.
  */
 export function attachMathLinkHandler(container: HTMLElement, view: EditorView): void {
     if (!container.querySelector('a[href]')) {
