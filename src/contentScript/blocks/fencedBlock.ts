@@ -4,8 +4,6 @@ import type { SyntaxNodeRef } from '@lezer/common';
 /** Extracted metadata for a closed top-level or indented fenced code block. */
 export interface FencedBlock {
     language: 'mermaid' | 'abc';
-    from: number;
-    to: number;
     replaceFrom: number;
     replaceTo: number;
     editOffset: number;
@@ -102,8 +100,6 @@ export function extractFencedBlock(state: EditorState, node: SyntaxNodeRef): Fen
 
     return {
         language,
-        from: node.from,
-        to: node.to,
         replaceFrom: openLine.from,
         replaceTo: closeLine.to,
         editOffset: bodyStart - openLine.from,
