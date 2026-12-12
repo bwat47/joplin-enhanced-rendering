@@ -32,6 +32,7 @@ interface ExportTarget {
     standalone: StandaloneSvg;
     fileName: string;
     alt: string;
+    copyError: string;
     pngScale: number;
 }
 
@@ -74,6 +75,7 @@ function exportTarget(root: HTMLElement): ExportTarget | null {
         fileName: root.dataset.exportFileName || text.fallbackFileName,
         // abcjs labels scores with their title; Pele SVGs carry no `aria-label`.
         alt: svg.getAttribute('aria-label') || text.label,
+        copyError: text.copyError,
         pngScale: options.pngScale,
     };
 }
@@ -130,7 +132,7 @@ async function copyHtml(target: ExportTarget, html: string, reducedScale: number
     // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Joplin's webview API, not window.postMessage.
     const result = (await webviewApi.postMessage(message)) as CopyDiagramHtmlResult | undefined;
     if (!result?.ok) {
-        showStatus(target.root, 'Could not copy the diagram');
+        showStatus(target.root, target.copyError);
         return;
     }
     const status =
@@ -181,7 +183,8 @@ document.addEventListener('click', (event) => {
     };
 
     exportDiagram().catch((error: unknown) => {
-        logger.error('Could not export the diagram.', error);
-        showStatus(root, 'Could not export the diagram');
+        const { exportError } = CONTENT_KIND_TEXT[parseContentKind(root.dataset.contentKind)];
+        logger.error(`${exportError}.`, error);
+        showStatus(root, exportError);
     });
 });

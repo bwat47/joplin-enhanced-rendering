@@ -8,11 +8,27 @@ interface ContentKindText {
     exportLabel: string;
     /** Base export file name used when the note title gives none. */
     fallbackFileName: string;
+    /** Status shown when copying to the clipboard fails. */
+    copyError: string;
+    /** Status shown when an export action throws. */
+    exportError: string;
 }
 
 export const CONTENT_KIND_TEXT: Record<FullscreenContentKind, ContentKindText> = {
-    mermaid: { label: 'Mermaid diagram', exportLabel: 'Export diagram', fallbackFileName: 'mermaid-diagram' },
-    abc: { label: 'Sheet music', exportLabel: 'Export sheet music', fallbackFileName: 'sheet-music' },
+    mermaid: {
+        label: 'Mermaid diagram',
+        exportLabel: 'Export diagram',
+        fallbackFileName: 'mermaid-diagram',
+        copyError: 'Could not copy the diagram',
+        exportError: 'Could not export the diagram',
+    },
+    abc: {
+        label: 'Sheet music',
+        exportLabel: 'Export sheet music',
+        fallbackFileName: 'sheet-music',
+        copyError: 'Could not copy the sheet music',
+        exportError: 'Could not export the sheet music',
+    },
 };
 
 /** Reads a content kind from untrusted input (e.g. a data attribute), defaulting to `'mermaid'`. */

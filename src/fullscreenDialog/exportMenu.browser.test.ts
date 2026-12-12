@@ -221,4 +221,19 @@ describe('full-screen export menu (browser)', () => {
         expect(markup).toContain('color:#dddddd');
         expect(markup).toContain('fill="#1d2024"');
     });
+
+    it('reports sheet music copy and export failures with ABC-specific messages', async () => {
+        postMessage.mockResolvedValueOnce({ ok: false });
+        mountDialog('light', 2, ABC_SVG, 'abc');
+        await chooseExport('copy-html-svg');
+        await vi.waitFor(() =>
+            expect(document.querySelector('.er-fullscreen__hint')?.textContent).toBe('Could not copy the sheet music')
+        );
+
+        postMessage.mockRejectedValueOnce(new Error('IPC failure'));
+        await chooseExport('copy-html-svg');
+        await vi.waitFor(() =>
+            expect(document.querySelector('.er-fullscreen__hint')?.textContent).toBe('Could not export the sheet music')
+        );
+    });
 });
