@@ -17,6 +17,7 @@ const OPTIONS_SEPARATOR_PATTERN = /\n---(?:\n|$)/;
 const SCALE_TRANSFORM_PATTERN = /^scale\(([^,)]+)(?:,([^)]+))?\)$/;
 
 let abcCache = new LruCache<string, AbcRenderResult>();
+
 /**
  * Clears the cached abcjs render outputs (useful in tests).
  *

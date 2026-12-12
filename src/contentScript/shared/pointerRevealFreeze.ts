@@ -188,6 +188,6 @@ const pointerRevealFreezePlugin = ViewPlugin.fromClass(PointerRevealFreezePlugin
 
 /**
  * Freezes widget reveal state during left-button mouse gestures so dragging a selection
- * across rendered Mermaid or math blocks never shifts layout mid-drag.
+ * across rendered Mermaid, ABC, or math blocks never shifts layout mid-drag.
  */
 export const pointerRevealFreezeExtension: Extension = [frozenSelectionField, pointerRevealFreezePlugin];

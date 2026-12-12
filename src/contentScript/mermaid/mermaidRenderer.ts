@@ -10,6 +10,7 @@ export type MermaidRenderResult =
 
 const MERMAID_CACHE_SENTINEL = '__joplin_er_pele_id__';
 let mermaidCache = new LruCache<string, MermaidRenderResult>();
+
 /**
  * Clears the cached Pele render outputs (useful in tests).
  *

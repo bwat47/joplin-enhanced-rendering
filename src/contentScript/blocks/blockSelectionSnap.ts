@@ -31,8 +31,8 @@ function snapRange(range: SelectionRange, blocks: readonly RenderedBlockSpan[]):
 /**
  * Grows a selection so that no range holds part of a rendered block.
  *
- * A rendered Mermaid diagram or display math block is one widget over hidden Markdown, so a
- * selection reaching into it would end at a point in source the user cannot see. Any contact
+ * A rendered Mermaid diagram, ABC score, or display math block is one widget over hidden Markdown,
+ * so a selection reaching into it would end at a point in source the user cannot see. Any contact
  * with a rendered block therefore swallows the whole block.
  *
  * @returns The grown selection, or null when nothing needed moving.
@@ -50,7 +50,7 @@ function snapSelectionToBlocks(
 
 /**
  * Snaps user selection gestures to cover every block rendered in the start state, so extending a
- * selection (Shift+Arrow or mouse drag) into a diagram or display math block selects all of it.
+ * selection (Shift+Arrow or mouse drag) into a diagram, score, or display math block selects all of it.
  * Blocks already revealed for editing are left alone, so their source can be selected freely.
  *
  * Document changes, search matches (`select.search`), and programmatic selections are left alone:

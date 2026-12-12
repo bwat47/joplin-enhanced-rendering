@@ -114,9 +114,9 @@ function applyRevealSelection(blocks: readonly BlockEntry[], revealSelection: Ed
 }
 
 /**
- * CodeMirror 6 StateField providing block replacement decorations for Mermaid fences
- * and display (`$$...$$`) math blocks. Must be a StateField because CM6 forbids
- * ViewPlugins from supplying `block: true` or multi-line replacement decorations.
+ * CodeMirror 6 StateField providing block replacement and live-preview decorations for Mermaid
+ * fences, ABC music notation fences, and display (`$$...$$`) math blocks. Must be a StateField
+ * because CM6 forbids ViewPlugins from supplying `block: true` or multi-line replacement decorations.
  */
 const blockRenderingField = StateField.define<BlockRenderingState>({
     create(state): BlockRenderingState {
