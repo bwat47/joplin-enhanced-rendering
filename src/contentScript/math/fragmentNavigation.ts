@@ -3,7 +3,7 @@ import type { EditorState, Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import type { SyntaxNodeRef } from '@lezer/common';
 
-import { logger } from '../logger';
+import { logger } from '../../logger';
 import { getHeadingTitle, isHeadingNode, slugifyHeading } from './headingSlug';
 import { extractBlockMath, extractInlineMath } from './mathExtraction';
 import { mathFragmentNavigator } from './mathLinks';

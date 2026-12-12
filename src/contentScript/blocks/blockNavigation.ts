@@ -7,8 +7,8 @@ import {
     type TransactionSpec,
 } from '@codemirror/state';
 
+import { isReleasingFrozenSelection } from '../shared/pointerRevealFreeze';
 import { getRenderedBlockSpans, type RenderedBlockSpan } from './blockRenderingField';
-import { isReleasingFrozenSelection } from './pointerRevealFreeze';
 
 interface BlockLineSpan extends RenderedBlockSpan {
     readonly startLine: number;

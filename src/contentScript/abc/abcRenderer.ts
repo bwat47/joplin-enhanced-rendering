@@ -1,8 +1,8 @@
 import { renderAbc, type AbcVisualParams } from 'abcjs';
 import JSON5 from 'json5';
 
-import { logger } from '../logger';
-import { LruCache } from './lruCache';
+import { logger } from '../../logger';
+import { LruCache } from '../shared/lruCache';
 
 export type AbcRenderResult = { ok: true; svg: string; width: number; height: number } | { ok: false; error: string };
 

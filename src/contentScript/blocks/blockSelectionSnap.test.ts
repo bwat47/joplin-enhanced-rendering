@@ -1,10 +1,10 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorSelection, EditorState } from '@codemirror/state';
 
+import { pointerRevealFreezeExtension } from '../shared/pointerRevealFreeze';
+import { createJoplinMarkdownExtension } from '../testing/joplinMarkdownMath';
 import { blockRenderingExtension } from './blockRenderingField';
 import { blockSelectionSnapFilter } from './blockSelectionSnap';
-import { pointerRevealFreezeExtension } from './pointerRevealFreeze';
-import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
 
 const MERMAID = '```mermaid\nflowchart LR\n  A --> B\n```';
 const MATH = '$$\nE = mc^2\n$$';

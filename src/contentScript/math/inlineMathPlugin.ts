@@ -9,10 +9,10 @@ import {
     type ViewUpdate,
 } from '@codemirror/view';
 
+import { getRevealSelection, hasRevealSelectionChanged, rangeIntersectsSelection } from '../shared/pointerRevealFreeze';
 import { extractInlineMath } from './mathExtraction';
 import { getMathMacroScope } from './mathMacros';
 import { MathWidget } from './mathWidget';
-import { getRevealSelection, hasRevealSelectionChanged, rangeIntersectsSelection } from './pointerRevealFreeze';
 
 function buildInlineMathDecorations(view: EditorView): DecorationSet {
     const state = view.state;

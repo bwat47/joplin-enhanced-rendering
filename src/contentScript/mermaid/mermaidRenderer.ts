@@ -1,7 +1,7 @@
 import { PeleError, render as renderPele } from 'pele';
 
-import { logger } from '../logger';
-import { LruCache } from './lruCache';
+import { logger } from '../../logger';
+import { LruCache } from '../shared/lruCache';
 import { clearMermaidMathCache, renderMermaidMath } from './mermaidMath';
 
 export type MermaidRenderResult =

@@ -1,8 +1,8 @@
 import { syntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 
+import { createJoplinMarkdownExtension } from '../testing/joplinMarkdownMath';
 import { extractBlockMath, extractInlineMath, type MathExpression } from './mathExtraction';
-import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
 
 function collectMath(doc: string): { inline: MathExpression[]; block: MathExpression[] } {
     const state = EditorState.create({

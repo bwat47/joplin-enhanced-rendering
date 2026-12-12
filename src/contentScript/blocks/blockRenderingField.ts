@@ -2,14 +2,14 @@ import { syntaxTree } from '@codemirror/language';
 import { StateField, type EditorSelection, type EditorState, type Extension, type Range } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet, type WidgetType } from '@codemirror/view';
 
-import { AbcWidget } from './abcWidget';
+import { AbcWidget } from '../abc/abcWidget';
+import { extractBlockMath } from '../math/mathExtraction';
+import { EMPTY_MACRO_SCOPE, getMathMacroScope, type MathMacroScope } from '../math/mathMacros';
+import { MathWidget } from '../math/mathWidget';
+import { MermaidWidget } from '../mermaid/mermaidWidget';
+import { getRevealSelection, hasRevealSelectionChanged, rangeIntersectsSelection } from '../shared/pointerRevealFreeze';
 import { getBlockMaxWidth, hasBlockMaxWidthChanged } from './blockWidth';
 import { extractFencedBlock, type FencedBlock } from './fencedBlock';
-import { extractBlockMath } from './mathExtraction';
-import { EMPTY_MACRO_SCOPE, getMathMacroScope, type MathMacroScope } from './mathMacros';
-import { MathWidget } from './mathWidget';
-import { MermaidWidget } from './mermaidWidget';
-import { getRevealSelection, hasRevealSelectionChanged, rangeIntersectsSelection } from './pointerRevealFreeze';
 
 type BlockKind = FencedBlock['language'] | 'math';
 

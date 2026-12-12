@@ -1,10 +1,10 @@
 import { WidgetType, type EditorView } from '@codemirror/view';
 
-import { HEIGHT_CACHE_SIZE, LruCache } from './lruCache';
+import { HEIGHT_CACHE_SIZE, LruCache } from '../shared/lruCache';
+import { attachEditOnClick, attachPreviewPointerGuard } from '../shared/widgetInteraction';
 import { attachMathLinkHandler } from './mathLinks';
 import { EMPTY_MACRO_SCOPE, type MathMacroScope } from './mathMacros';
 import { clearMathRenderCache, renderMath, scopedKey, type MathRenderResult } from './mathRenderer';
-import { attachEditOnClick, attachPreviewPointerGuard } from './widgetInteraction';
 
 const mathHeightCache = new LruCache<string, number>(HEIGHT_CACHE_SIZE);
 

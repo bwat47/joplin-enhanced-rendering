@@ -1,9 +1,9 @@
 import { EditorState } from '@codemirror/state';
 
+import { createJoplinMarkdownExtension } from '../testing/joplinMarkdownMath';
 import { findFragmentTarget } from './fragmentNavigation';
 import { mathMacroExtension } from './mathMacros';
 import { clearMathRenderCache } from './mathRenderer';
-import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
 
 function targetLine(doc: string, id: string): string | null {
     const state = EditorState.create({ doc, extensions: [createJoplinMarkdownExtension(), mathMacroExtension] });

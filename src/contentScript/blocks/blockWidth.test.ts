@@ -4,12 +4,12 @@ import { renderToString } from 'katex';
 import type * as Katex from 'katex';
 import { vi } from 'vitest';
 
+import { clearMathWidgetCache } from '../math/mathWidget';
+import * as mermaidWidget from '../mermaid/mermaidWidget';
+import { pointerRevealFreezeExtension } from '../shared/pointerRevealFreeze';
+import { createJoplinMarkdownExtension } from '../testing/joplinMarkdownMath';
 import { blockRenderingExtension } from './blockRenderingField';
 import { getBlockMaxWidth, blockWidthExtension, quantizeBlockWidth, resetLastKnownBlockWidth } from './blockWidth';
-import { clearMathWidgetCache } from './mathWidget';
-import * as mermaidWidget from './mermaidWidget';
-import { pointerRevealFreezeExtension } from './pointerRevealFreeze';
-import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
 
 // Count real KaTeX work: `MathWidget` calls `renderMath` from inside its own module, where a
 // namespace spy cannot observe it.

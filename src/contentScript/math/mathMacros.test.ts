@@ -1,7 +1,7 @@
 import { EditorState } from '@codemirror/state';
 
+import { createJoplinMarkdownExtension } from '../testing/joplinMarkdownMath';
 import { getMathMacroScope, mathMacroExtension } from './mathMacros';
-import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
 
 function createState(doc: string): EditorState {
     return EditorState.create({ doc, extensions: [createJoplinMarkdownExtension(), mathMacroExtension] });

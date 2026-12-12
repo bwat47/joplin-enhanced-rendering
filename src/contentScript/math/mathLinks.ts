@@ -1,7 +1,7 @@
 import { Facet } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
-import { getMathLinkFragment, isExternalMathLinkUrl } from '../mathLinkUrl';
+import { getMathLinkFragment, isExternalMathLinkUrl } from '../../mathLinkUrl';
 
 export type MathLinkHandler = (url: string) => void;
 

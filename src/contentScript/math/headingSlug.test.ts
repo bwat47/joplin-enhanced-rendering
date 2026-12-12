@@ -1,8 +1,8 @@
 import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 
+import { createJoplinMarkdownExtension } from '../testing/joplinMarkdownMath';
 import { getHeadingTitle, isHeadingNode, slugifyHeading } from './headingSlug';
-import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
 
 function headingTitles(doc: string): string[] {
     const state = EditorState.create({ doc, extensions: [createJoplinMarkdownExtension()] });

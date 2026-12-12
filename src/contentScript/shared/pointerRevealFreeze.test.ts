@@ -2,10 +2,10 @@ import { EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { vi } from 'vitest';
 
-import { enhancedRenderingExtension } from './enhancedRendering';
+import { enhancedRenderingExtension } from '../enhancedRendering';
+import { createJoplinMarkdownExtension } from '../testing/joplinMarkdownMath';
+import { RENDERED_MATH_BLOCK, RENDERED_MERMAID } from '../testing/selectors';
 import { rangeIntersectsSelection } from './pointerRevealFreeze';
-import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
-import { RENDERED_MATH_BLOCK, RENDERED_MERMAID } from './testing/selectors';
 
 function createView(doc: string, cursorPos = 0): EditorView {
     const parent = document.createElement('div');

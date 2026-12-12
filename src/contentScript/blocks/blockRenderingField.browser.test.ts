@@ -7,13 +7,13 @@ import { render as renderPele } from 'pele';
 import type * as Pele from 'pele';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { enhancedRenderingExtension } from '../enhancedRendering';
+import { clearMathWidgetCache, MathWidget } from '../math/mathWidget';
+import { clearMermaidWidgetCache, MermaidWidget } from '../mermaid/mermaidWidget';
+import { resizeAndWaitForBlockWidth } from '../testing/blockResize';
+import { createJoplinMarkdownExtension } from '../testing/joplinMarkdownMath';
+import { RENDERED_MERMAID } from '../testing/selectors';
 import { resetLastKnownBlockWidth } from './blockWidth';
-import { enhancedRenderingExtension } from './enhancedRendering';
-import { clearMathWidgetCache, MathWidget } from './mathWidget';
-import { clearMermaidWidgetCache, MermaidWidget } from './mermaidWidget';
-import { resizeAndWaitForBlockWidth } from './testing/blockResize';
-import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
-import { RENDERED_MERMAID } from './testing/selectors';
 
 // Count real Pele and KaTeX work: the renderers call these from inside their own modules,
 // where a namespace spy cannot observe them.

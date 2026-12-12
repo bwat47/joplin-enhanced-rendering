@@ -1,7 +1,7 @@
 import { Facet } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
-import type { FullscreenContentKind } from '../contentScriptMessages';
+import type { FullscreenContentKind } from '../../contentScriptMessages';
 
 export interface FullscreenRequest {
     svg: string;

@@ -1,8 +1,8 @@
 import { syntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 
+import { createJoplinMarkdownExtension } from '../testing/joplinMarkdownMath';
 import { dedentLines, extractFencedBlock, type FencedBlock } from './fencedBlock';
-import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
 
 describe('dedentLines', () => {
     it('strips a matching leading prefix from each line', () => {

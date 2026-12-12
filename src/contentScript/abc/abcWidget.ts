@@ -1,9 +1,9 @@
 import { WidgetType, type EditorView } from '@codemirror/view';
 
+import { createFullscreenButton } from '../shared/fullscreenButton';
+import { HEIGHT_CACHE_SIZE, LruCache } from '../shared/lruCache';
+import { attachEditOnClick, attachPreviewPointerGuard } from '../shared/widgetInteraction';
 import { clearAbcRenderCache, peekAbcRender, renderAbcSource, type AbcRenderResult } from './abcRenderer';
-import { createFullscreenButton } from './fullscreenButton';
-import { HEIGHT_CACHE_SIZE, LruCache } from './lruCache';
-import { attachEditOnClick, attachPreviewPointerGuard } from './widgetInteraction';
 
 type AbcSize = { width: number; height: number };
 

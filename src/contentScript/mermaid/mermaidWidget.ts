@@ -1,7 +1,8 @@
 import { WidgetType, type EditorView } from '@codemirror/view';
 
-import { createFullscreenButton } from './fullscreenButton';
-import { HEIGHT_CACHE_SIZE, LruCache } from './lruCache';
+import { createFullscreenButton } from '../shared/fullscreenButton';
+import { HEIGHT_CACHE_SIZE, LruCache } from '../shared/lruCache';
+import { attachEditOnClick, attachPreviewPointerGuard } from '../shared/widgetInteraction';
 import {
     clearMermaidRenderCache,
     normalizeMaxWidth,
@@ -10,7 +11,6 @@ import {
     withIdPrefix,
     type MermaidRenderResult,
 } from './mermaidRenderer';
-import { attachEditOnClick, attachPreviewPointerGuard } from './widgetInteraction';
 
 // The full-screen dialog shows one diagram in its own document, so a fixed ID prefix is unique there.
 const FULLSCREEN_ID_PREFIX = 'er-fs-';

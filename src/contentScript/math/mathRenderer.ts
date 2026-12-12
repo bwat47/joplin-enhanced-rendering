@@ -1,8 +1,8 @@
 import { ParseError, renderToString, type KatexOptions, type TrustContext } from 'katex';
 
-import { logger } from '../logger';
-import { isSafeMathLinkUrl } from '../mathLinkUrl';
-import { LruCache } from './lruCache';
+import { logger } from '../../logger';
+import { isSafeMathLinkUrl } from '../../mathLinkUrl';
+import { LruCache } from '../shared/lruCache';
 import type { MathExpression } from './mathExtraction';
 import type { MathMacroScope } from './mathMacros';
 
