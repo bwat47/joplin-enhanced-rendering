@@ -9,7 +9,7 @@ import {
     type Transaction,
     type TransactionSpec,
 } from '@codemirror/state';
-import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
+import { Decoration, EditorView, type DecorationSet, type WidgetType } from '@codemirror/view';
 
 import { AbcWidget } from './abcRenderer';
 import { getBlockMaxWidth, hasBlockMaxWidthChanged } from './blockWidth';
@@ -49,7 +49,7 @@ function createBlockDecoration(block: BlockEntry, maxWidth: number | null): Rang
     const { kind, source, rendered } = block;
     const editOffset = rendered ? block.editOffset : 0;
     const preview = !rendered;
-    let widget;
+    let widget: WidgetType;
     if (kind === 'mermaid') {
         widget = new MermaidWidget(source, editOffset, maxWidth ?? undefined, preview);
     } else if (kind === 'abc') {
