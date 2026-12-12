@@ -10,7 +10,7 @@ const EXPORT_MENU_ID = 'er-fullscreen-export-menu';
 /** Export settings for the dialog's Export menu, or omitted where export is unavailable. */
 export interface DialogExportConfig {
     options: ExportOptions;
-    /** Suggested file name for saved diagrams, without extension. */
+    /** Suggested file name for saved exports, without extension. */
     fileName: string;
 }
 

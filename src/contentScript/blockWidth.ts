@@ -24,10 +24,11 @@ let lastKnownWidthBucket: number | null = null;
 
 /**
  * Quantizes an available editor content width (in CSS pixels) down to a coarse bucket
- * suitable for Pele's `maxWidth` option. Returns `null` when width cannot be measured yet.
+ * for block layout and height estimation (Pele's `maxWidth` and ABC scaled height estimates).
+ * Returns `null` when width cannot be measured yet.
  *
  * When `currentBucket` is given, growing into a larger bucket requires `GROW_HYSTERESIS_PX` of
- * headroom above it; shrinking applies immediately so diagrams never exceed the available width.
+ * headroom above it; shrinking applies immediately so rendered blocks never exceed the available width.
  * For example, with a current bucket of 640, an inner width of 720 stays at 640 (only 16px above
  * 704), while 728 grows to 704.
  */
