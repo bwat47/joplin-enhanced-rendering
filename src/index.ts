@@ -1,6 +1,6 @@
 import joplin from 'api';
 import { ContentScriptType } from 'api/types';
-import { CONTENT_SCRIPT_ID, isOpenMathLinkMessage, isOpenMermaidFullscreenMessage } from './contentScriptMessages';
+import { CONTENT_SCRIPT_ID, isOpenFullscreenMessage, isOpenMathLinkMessage } from './contentScriptMessages';
 import { openFullscreenDialog, registerFullscreenDialog } from './fullscreenDialog/dialog';
 import { logger } from './logger';
 import { isExternalMathLinkUrl } from './mathLinkUrl';
@@ -50,7 +50,7 @@ void joplin.plugins.register({
         );
 
         await joplin.contentScripts.onMessage(CONTENT_SCRIPT_ID, (message: unknown) => {
-            if (isOpenMermaidFullscreenMessage(message)) {
+            if (isOpenFullscreenMessage(message)) {
                 // Not awaited: the content script's postMessage resolves now, not when the dialog closes.
                 void openFullscreenDialog(message);
             } else if (isOpenMathLinkMessage(message)) {

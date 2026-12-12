@@ -7,12 +7,12 @@ import { render as renderPele } from 'pele';
 import type * as Pele from 'pele';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { resetLastKnownBlockWidth } from './blockWidth';
 import { enhancedRenderingExtension } from './enhancedRendering';
 import { clearMathRenderCache, MathWidget } from './mathRenderer';
 import { clearMermaidRenderCache, MermaidWidget } from './mermaidRenderer';
-import { resetLastKnownMermaidWidth } from './mermaidWidth';
+import { resizeAndWaitForBlockWidth } from './testing/blockResize';
 import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
-import { resizeAndWaitForMermaidWidth } from './testing/mermaidResize';
 import { RENDERED_MERMAID } from './testing/selectors';
 
 // Count real Pele and KaTeX work: the renderers call these from inside their own modules,
@@ -156,7 +156,7 @@ describe('block rendering work (browser)', () => {
     beforeEach(() => {
         clearMermaidRenderCache();
         clearMathRenderCache();
-        resetLastKnownMermaidWidth();
+        resetLastKnownBlockWidth();
         counter = createRenderCounter();
     });
 
@@ -239,7 +239,7 @@ describe('block rendering work (browser)', () => {
         await waitForFullParse(view);
         counter.reset();
 
-        await resizeAndWaitForMermaidWidth(view, view.dom.parentElement!, '360px');
+        await resizeAndWaitForBlockWidth(view, view.dom.parentElement!, '360px');
 
         const mounted = view.dom.querySelectorAll(RENDERED_MERMAID).length;
         expect(mounted).toBeLessThan(blocks.length);

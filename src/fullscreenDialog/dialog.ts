@@ -1,11 +1,11 @@
 /**
- * Joplin-facing half of the full-screen diagram viewer: owns the dialog view, shows diagrams sent
- * by the CodeMirror content script, and (on desktop) serves the export menu's clipboard requests.
+ * Joplin-facing half of the full-screen viewer: owns the dialog view, shows diagrams and scores
+ * sent by the CodeMirror content script, and (on desktop) serves the export menu's clipboard requests.
  */
 
 import joplin from 'api';
 import type { ViewHandle } from 'api/types';
-import type { OpenMermaidFullscreenMessage } from '../contentScriptMessages';
+import type { FullscreenContentKind, OpenFullscreenMessage } from '../contentScriptMessages';
 import { DEFAULT_EXPORT_OPTIONS, type ExportOptions } from '../exportOptions';
 import { logger } from '../logger';
 import { readExportSettings } from '../settings';
@@ -34,7 +34,7 @@ async function onDialogMessage(message: unknown): Promise<CopyDiagramHtmlResult 
         await joplin.clipboard.writeHtml(message.html);
         return { ok: true };
     } catch (error) {
-        logger.error('Could not copy the diagram to the clipboard.', error);
+        logger.error('Could not copy the exported HTML to the clipboard.', error);
         return { ok: false };
     }
 }
@@ -52,12 +52,12 @@ export async function registerFullscreenDialog(options: FullscreenDialogOptions)
         }
         // "cancel" is one of Joplin's dismiss button IDs, so Escape closes the dialog.
         await joplin.views.dialogs.setButtons(handle, [{ id: 'cancel', title: 'Close' }]);
-        // Fit-to-content would size the dialog to the diagram instead of giving it the most room.
+        // Fit-to-content would size the dialog to its content instead of giving it the most room.
         await joplin.views.dialogs.setFitToContent(handle, false);
         dialogHandle = handle;
         exportEnabled = options.exportEnabled;
     } catch (error) {
-        logger.error('Could not create the full-screen diagram dialog.', error);
+        logger.error('Could not create the full-screen viewer dialog.', error);
     }
 }
 
@@ -69,7 +69,7 @@ async function selectedNoteTitle(): Promise<string | undefined> {
             return note.title;
         }
     } catch (error) {
-        logger.warn('Could not read the selected note title for diagram export.', error);
+        logger.warn('Could not read the selected note title for export.', error);
     }
     return undefined;
 }
@@ -78,20 +78,20 @@ async function loadExportOptions(): Promise<ExportOptions> {
     try {
         return await readExportSettings();
     } catch (error) {
-        logger.warn('Could not read the diagram export settings.', error);
+        logger.warn('Could not read the export settings.', error);
         return DEFAULT_EXPORT_OPTIONS;
     }
 }
 
-async function loadExportConfig(): Promise<DialogExportConfig> {
+async function loadExportConfig(kind: FullscreenContentKind): Promise<DialogExportConfig> {
     const [options, noteTitle] = await Promise.all([loadExportOptions(), selectedNoteTitle()]);
-    return { options, fileName: diagramFileName(noteTitle) };
+    return { options, fileName: diagramFileName(noteTitle, kind) };
 }
 
-/** Shows a diagram in the full-screen dialog and resolves once the user closes it. */
-export async function openFullscreenDialog({ svg, dark }: OpenMermaidFullscreenMessage): Promise<void> {
+/** Shows a diagram or score in the full-screen dialog and resolves once the user closes it. */
+export async function openFullscreenDialog({ svg, dark, kind }: OpenFullscreenMessage): Promise<void> {
     if (!dialogHandle) {
-        logger.warn('Full-screen diagram dialog is not available.');
+        logger.warn('Full-screen viewer dialog is not available.');
         return;
     }
 
@@ -102,12 +102,12 @@ export async function openFullscreenDialog({ svg, dark }: OpenMermaidFullscreenM
     isDialogOpen = true;
     try {
         // Read on every opening so changed settings and the current note's title apply.
-        const exportConfig = exportEnabled ? await loadExportConfig() : null;
-        const html = renderFullscreenDialogHtml({ svg, dark, openId: ++openCount, exportConfig });
+        const exportConfig = exportEnabled ? await loadExportConfig(kind) : null;
+        const html = renderFullscreenDialogHtml({ svg, dark, kind, openId: ++openCount, exportConfig });
         await joplin.views.dialogs.setHtml(dialogHandle, html);
         await joplin.views.dialogs.open(dialogHandle);
     } catch (error) {
-        logger.error('Could not open the full-screen diagram dialog.', error);
+        logger.error('Could not open the full-screen viewer dialog.', error);
     } finally {
         isDialogOpen = false;
     }

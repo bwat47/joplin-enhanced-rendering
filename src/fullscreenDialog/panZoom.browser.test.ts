@@ -28,7 +28,13 @@ describe('full-screen pan/zoom viewer (browser)', () => {
     it('fits the diagram, then zooms with the toolbar, wheel, and pans by dragging', async () => {
         // Simulates Joplin setting the dialog HTML after the script has loaded.
         await import('./panZoom');
-        document.body.innerHTML = renderFullscreenDialogHtml({ svg: SVG, dark: false, openId: 1, exportConfig: null });
+        document.body.innerHTML = renderFullscreenDialogHtml({
+            svg: SVG,
+            dark: false,
+            kind: 'mermaid',
+            openId: 1,
+            exportConfig: null,
+        });
         await nextFrames();
 
         const viewport = document.querySelector<HTMLElement>('.er-fullscreen__viewport')!;
@@ -72,12 +78,24 @@ describe('full-screen pan/zoom viewer (browser)', () => {
 
     it('attaches to replacement markup when the dialog is reopened', async () => {
         await import('./panZoom');
-        document.body.innerHTML = renderFullscreenDialogHtml({ svg: SVG, dark: false, openId: 2, exportConfig: null });
+        document.body.innerHTML = renderFullscreenDialogHtml({
+            svg: SVG,
+            dark: false,
+            kind: 'mermaid',
+            openId: 2,
+            exportConfig: null,
+        });
         await nextFrames();
         await userEvent.click(document.querySelector<HTMLElement>('[data-action="zoom-in"]')!);
         expect(zoomLevel()).toBe('250%');
 
-        document.body.innerHTML = renderFullscreenDialogHtml({ svg: SVG, dark: false, openId: 3, exportConfig: null });
+        document.body.innerHTML = renderFullscreenDialogHtml({
+            svg: SVG,
+            dark: false,
+            kind: 'mermaid',
+            openId: 3,
+            exportConfig: null,
+        });
         await nextFrames();
         expect(zoomLevel()).toBe('200%');
         await userEvent.click(document.querySelector<HTMLElement>('[data-action="fit"]')!);
@@ -86,7 +104,13 @@ describe('full-screen pan/zoom viewer (browser)', () => {
 
     it('disposes the viewer when its root is removed from the DOM', async () => {
         await import('./panZoom');
-        document.body.innerHTML = renderFullscreenDialogHtml({ svg: SVG, dark: false, openId: 4, exportConfig: null });
+        document.body.innerHTML = renderFullscreenDialogHtml({
+            svg: SVG,
+            dark: false,
+            kind: 'mermaid',
+            openId: 4,
+            exportConfig: null,
+        });
         await nextFrames();
 
         const activeKeydown = new KeyboardEvent('keydown', { key: '+', cancelable: true });
@@ -103,7 +127,13 @@ describe('full-screen pan/zoom viewer (browser)', () => {
 
     it('keeps auto-fit active after horizontal-only wheel events', async () => {
         await import('./panZoom');
-        document.body.innerHTML = renderFullscreenDialogHtml({ svg: SVG, dark: false, openId: 5, exportConfig: null });
+        document.body.innerHTML = renderFullscreenDialogHtml({
+            svg: SVG,
+            dark: false,
+            kind: 'mermaid',
+            openId: 5,
+            exportConfig: null,
+        });
         await nextFrames();
 
         const root = document.querySelector<HTMLElement>('.er-fullscreen')!;
@@ -120,7 +150,13 @@ describe('full-screen pan/zoom viewer (browser)', () => {
 
     it('keeps auto-fit active after zero-delta pointermove events', async () => {
         await import('./panZoom');
-        document.body.innerHTML = renderFullscreenDialogHtml({ svg: SVG, dark: false, openId: 7, exportConfig: null });
+        document.body.innerHTML = renderFullscreenDialogHtml({
+            svg: SVG,
+            dark: false,
+            kind: 'mermaid',
+            openId: 7,
+            exportConfig: null,
+        });
         await nextFrames();
 
         const root = document.querySelector<HTMLElement>('.er-fullscreen')!;
@@ -153,6 +189,7 @@ describe('full-screen pan/zoom viewer (browser)', () => {
         document.body.innerHTML = renderFullscreenDialogHtml({
             svg: wideSvg,
             dark: false,
+            kind: 'mermaid',
             openId: 8,
             exportConfig: null,
         });
@@ -174,7 +211,13 @@ describe('full-screen pan/zoom viewer (browser)', () => {
 
     it('clears pointer state when pointer capture is lost', async () => {
         await import('./panZoom');
-        document.body.innerHTML = renderFullscreenDialogHtml({ svg: SVG, dark: false, openId: 6, exportConfig: null });
+        document.body.innerHTML = renderFullscreenDialogHtml({
+            svg: SVG,
+            dark: false,
+            kind: 'mermaid',
+            openId: 6,
+            exportConfig: null,
+        });
         await nextFrames();
 
         const viewport = document.querySelector<HTMLElement>('.er-fullscreen__viewport')!;

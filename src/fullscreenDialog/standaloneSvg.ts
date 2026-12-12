@@ -46,14 +46,11 @@ function viewBox(svg: SVGSVGElement): Box | null {
 }
 
 /**
- * Clones a Pele SVG with concrete values for its `--pele-*` color variables and an opaque
- * background, then serializes it as standalone XML.
+ * Clones an SVG with concrete style declarations (e.g. Pele `--pele-*` color variables or `color`
+ * for `currentColor` ABC notation) and an opaque background, then serializes it as standalone XML.
  *
- * Pele colors every element through `var(--pele-*)` references on the root, so setting the
- * variables on the root recolors the whole diagram without touching its layout. Fonts are left
- * alone: Pele lays text out for its own `sans-serif` fallback, which standalone files keep.
- *
- * @param colors `--pele-*` variable values; `--pele-bg` also fills the background.
+ * @param colors CSS declarations to append to the SVG root's `style` attribute; `--pele-bg` also
+ *   fills the background (`#ffffff` when absent).
  */
 export function buildStandaloneSvg(source: SVGSVGElement, colors: Record<string, string>): StandaloneSvg {
     const svg = source.cloneNode(true) as SVGSVGElement;

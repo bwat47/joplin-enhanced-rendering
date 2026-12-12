@@ -1,12 +1,8 @@
-import { syntaxTree } from '@codemirror/language';
-import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { render as renderPele } from 'pele';
 import type * as pele from 'pele';
 
-import { clearMermaidRenderCache, extractMermaidBlock, MermaidWidget, type MermaidBlock } from './mermaidRenderer';
-import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
-
+import { clearMermaidRenderCache, MermaidWidget } from './mermaidRenderer';
 // Wrap Pele's renderer so tests can count real renders (ESM namespaces cannot be spied on directly).
 vi.mock('pele', async (importOriginal) => {
     const actual = await importOriginal<typeof pele>();
@@ -15,66 +11,6 @@ vi.mock('pele', async (importOriginal) => {
 
 const WRAPPING_SOURCE =
     'flowchart LR\n  A[Start Process] --> B[Validate Input] --> C[Transform Data] --> D[Persist Record] --> E[Finish]';
-
-function collectMermaidBlocks(doc: string): MermaidBlock[] {
-    const state = EditorState.create({
-        doc,
-        extensions: [createJoplinMarkdownExtension()],
-    });
-    const blocks: MermaidBlock[] = [];
-    syntaxTree(state).iterate({
-        enter(node) {
-            const block = extractMermaidBlock(state, node);
-            if (block) {
-                blocks.push(block);
-            }
-        },
-    });
-    return blocks;
-}
-
-describe('extractMermaidBlock', () => {
-    it('extracts closed mermaid fenced code blocks', () => {
-        const doc = 'Intro\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\nOutro';
-        const blocks = collectMermaidBlocks(doc);
-
-        expect(blocks).toHaveLength(1);
-        expect(blocks[0]?.source).toBe('flowchart LR\n  A --> B');
-        expect(doc.slice(blocks[0]!.replaceFrom, blocks[0]!.replaceTo)).toBe(
-            '```mermaid\nflowchart LR\n  A --> B\n```'
-        );
-    });
-
-    it('supports case-insensitive language info, extra info tokens, and tilde fences', () => {
-        const doc = '~~~MERMAID title="Flow"\nflowchart TD\n  A --> B\n~~~';
-        const blocks = collectMermaidBlocks(doc);
-
-        expect(blocks).toHaveLength(1);
-        expect(blocks[0]?.source).toBe('flowchart TD\n  A --> B');
-    });
-
-    it('dedents mermaid fences indented inside list items', () => {
-        const doc = '- Item\n\n  ```mermaid\n  flowchart LR\n    A --> B\n  ```';
-        const blocks = collectMermaidBlocks(doc);
-
-        expect(blocks).toHaveLength(1);
-        expect(blocks[0]?.source).toBe('flowchart LR\n  A --> B');
-    });
-
-    it('ignores non-mermaid, unclosed, empty, and blockquoted fences', () => {
-        const cases = [
-            '```ts\nconst x = 1;\n```',
-            '```mermaid\nflowchart LR\n  A --> B',
-            '```mermaid\n\n```',
-            '```mermaid\n   \n```',
-            '> ```mermaid\n> flowchart LR\n>   A --> B\n> ```',
-        ];
-
-        for (const doc of cases) {
-            expect(collectMermaidBlocks(doc)).toEqual([]);
-        }
-    });
-});
 
 describe('MermaidWidget', () => {
     let view: EditorView;

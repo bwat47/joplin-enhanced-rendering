@@ -5,13 +5,18 @@
 /** ID the CodeMirror content script is registered under; also the `onMessage` channel. */
 export const CONTENT_SCRIPT_ID = 'enhancedRendering';
 
-/** Opens a Mermaid diagram in the full-screen dialog. */
-export interface OpenMermaidFullscreenMessage {
-    type: 'openMermaidFullscreen';
-    /** Pele SVG markup rendered without a width constraint. */
+/** Content kind displayed in the full-screen viewer dialog. */
+export type FullscreenContentKind = 'mermaid' | 'abc';
+
+/** Opens a Mermaid diagram or ABC sheet music score in the full-screen dialog. */
+export interface OpenFullscreenMessage {
+    type: 'openFullscreen';
+    /** SVG markup rendered at natural size. */
     svg: string;
-    /** Whether the editor uses a dark theme, selecting the Pele color fallbacks. */
+    /** Whether the editor uses a dark theme, selecting the dialog's theme fallbacks. */
     dark: boolean;
+    /** Selects the dialog's labels and the export file name and alt-text fallbacks. */
+    kind: FullscreenContentKind;
 }
 
 /** Opens an external link from rendered math (`\href` / `\url`). */
@@ -24,13 +29,19 @@ function isMessageObject(message: unknown): message is Record<string, unknown> {
     return typeof message === 'object' && message !== null;
 }
 
-/** Narrows an untyped content script message to an {@link OpenMermaidFullscreenMessage}. */
-export function isOpenMermaidFullscreenMessage(message: unknown): message is OpenMermaidFullscreenMessage {
+/** Narrows an untyped value to a {@link FullscreenContentKind}. */
+export function isFullscreenContentKind(value: unknown): value is FullscreenContentKind {
+    return value === 'mermaid' || value === 'abc';
+}
+
+/** Narrows an untyped content script message to an {@link OpenFullscreenMessage}. */
+export function isOpenFullscreenMessage(message: unknown): message is OpenFullscreenMessage {
     return (
         isMessageObject(message) &&
-        message.type === 'openMermaidFullscreen' &&
+        message.type === 'openFullscreen' &&
         typeof message.svg === 'string' &&
-        typeof message.dark === 'boolean'
+        typeof message.dark === 'boolean' &&
+        isFullscreenContentKind(message.kind)
     );
 }
 

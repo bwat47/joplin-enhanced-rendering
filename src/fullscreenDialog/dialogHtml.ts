@@ -1,5 +1,8 @@
+import type { FullscreenContentKind } from '../contentScriptMessages';
 import type { ExportOptions } from '../exportOptions';
 import { peleThemeVariables } from '../peleTheme';
+import { CONTENT_KIND_TEXT } from './contentKind';
+import { escapeAttribute } from './escapeAttribute';
 
 const HINT = 'Drag to pan · Scroll or pinch to zoom · Double-click to fit';
 const EXPORT_MENU_ID = 'er-fullscreen-export-menu';
@@ -7,21 +10,19 @@ const EXPORT_MENU_ID = 'er-fullscreen-export-menu';
 /** Export settings for the dialog's Export menu, or omitted where export is unavailable. */
 export interface DialogExportConfig {
     options: ExportOptions;
-    /** Suggested file name for saved diagrams, without extension. */
+    /** Suggested file name for saved exports, without extension. */
     fileName: string;
 }
 
 export interface FullscreenDialogContent {
-    /** Trusted Pele output (rendered with external images and links disabled). */
+    /** Trusted Pele or abcjs SVG markup. */
     svg: string;
     dark: boolean;
+    /** Selects the dialog's labels and the export file name and alt-text fallbacks. */
+    kind: FullscreenContentKind;
     /** Makes each opening's markup unique; see {@link renderFullscreenDialogHtml}. */
     openId: number;
     exportConfig: DialogExportConfig | null;
-}
-
-function escapeAttribute(value: string): string {
-    return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function toolButton(action: string, label: string, text: string): string {
@@ -33,8 +34,9 @@ function exportMenuItem(action: string, text: string): string {
 }
 
 /** Export button plus its popover menu, which handles toggling, outside clicks, and Escape. */
-function exportMenu(): string {
-    return `<button type="button" class="er-fullscreen__tool er-fullscreen__export" popovertarget="${EXPORT_MENU_ID}" title="Export diagram" aria-label="Export diagram">Export</button>
+function exportMenu(kind: FullscreenContentKind): string {
+    const label = CONTENT_KIND_TEXT[kind].exportLabel;
+    return `<button type="button" class="er-fullscreen__tool er-fullscreen__export" popovertarget="${EXPORT_MENU_ID}" title="${label}" aria-label="${label}">Export</button>
         <div id="${EXPORT_MENU_ID}" class="er-fullscreen__menu" popover>
             ${exportMenuItem('save-svg', 'Save as SVG…')}
             ${exportMenuItem('save-png', 'Save as PNG…')}
@@ -48,29 +50,29 @@ function exportAttributes({ options, fileName }: DialogExportConfig): string {
 }
 
 /**
- * Builds the full-screen viewer markup around a Pele SVG.
+ * Builds the full-screen viewer markup around a Pele or abcjs SVG.
  *
- * Pele's color variables are set inline on the stage so the dialog colors the diagram the same way
- * the editor does. `openId` makes each opening's markup unique, so Joplin always replaces the DOM
- * and the pan/zoom script starts from a fresh, fitted view. The Export menu and its options are
+ * Theme variables are inherited from the viewport so the dialog colors the content the same way the
+ * editor does. `openId` makes each opening's markup unique, so Joplin always replaces the DOM and
+ * the pan/zoom script starts from a fresh, fitted view. The Export menu and its options are
  * included only when `exportConfig` is set.
  */
-export function renderFullscreenDialogHtml({ svg, dark, openId, exportConfig }: FullscreenDialogContent): string {
+export function renderFullscreenDialogHtml({ svg, dark, kind, openId, exportConfig }: FullscreenDialogContent): string {
     const themeStyle = Object.entries(peleThemeVariables(dark))
         .map(([name, value]) => `${name}: ${value}`)
         .join('; ');
 
-    return `<div class="er-fullscreen" data-open-id="${openId}"${exportConfig ? exportAttributes(exportConfig) : ''}>
+    return `<div class="er-fullscreen" data-open-id="${openId}" data-content-kind="${kind}"${exportConfig ? exportAttributes(exportConfig) : ''}>
     <div class="er-fullscreen__toolbar">
         <span class="er-fullscreen__hint">${HINT}</span>
         ${toolButton('zoom-out', 'Zoom out', '&minus;')}
         <span class="er-fullscreen__zoom-level">100%</span>
         ${toolButton('zoom-in', 'Zoom in', '+')}
         ${toolButton('fit', 'Fit to window', 'Fit')}
-        ${exportConfig ? exportMenu() : ''}
+        ${exportConfig ? exportMenu(kind) : ''}
     </div>
-    <div class="er-fullscreen__viewport" role="img" aria-label="Mermaid diagram">
-        <div class="er-fullscreen__stage" style="${themeStyle}">${svg}</div>
+    <div class="er-fullscreen__viewport" role="img" aria-label="${CONTENT_KIND_TEXT[kind].label}" style="${themeStyle}">
+        <div class="er-fullscreen__stage">${svg}</div>
     </div>
 </div>`;
 }

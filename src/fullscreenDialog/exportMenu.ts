@@ -12,6 +12,8 @@
 import { parseExportOptions, type ExportAppearance } from '../exportOptions';
 import { logger } from '../logger';
 import { peleThemeColors } from '../peleTheme';
+import { CONTENT_KIND_TEXT, parseContentKind } from './contentKind';
+import { escapeAttribute } from './escapeAttribute';
 import type { CopyDiagramHtmlMessage, CopyDiagramHtmlResult } from './exportMessage';
 import { canvasToPngBlob, fitPngScale, rasterizeSvg } from './rasterize';
 import { buildStandaloneSvg, svgDataUrl, type StandaloneSvg } from './standaloneSvg';
@@ -29,12 +31,14 @@ interface ExportTarget {
     root: HTMLElement;
     standalone: StandaloneSvg;
     fileName: string;
+    alt: string;
+    copyError: string;
     pngScale: number;
 }
 
 /**
- * Pele color values for an export. `current` reads the variables the dialog resolved from Joplin's
- * theme on the stage, falling back to the light palette for any it couldn't resolve.
+ * Pele color values for an export. `current` reads the variables the stage inherits from the
+ * viewport, resolved from Joplin's theme, falling back to the light palette for any it couldn't resolve.
  */
 function exportColors(appearance: ExportAppearance, stage: HTMLElement): Record<string, string> {
     if (appearance !== 'current') {
@@ -59,11 +63,19 @@ function exportTarget(root: HTMLElement): ExportTarget | null {
         return null;
     }
 
+    const text = CONTENT_KIND_TEXT[parseContentKind(root.dataset.contentKind)];
     const options = parseExportOptions(root.dataset.exportAppearance, root.dataset.exportPngScale);
+    const colors = exportColors(options.appearance, stage);
+    // `color` resolves `currentColor`, used by ABC notation and Pele icons, outside the dialog.
+    const standalone = buildStandaloneSvg(svg, { ...colors, color: colors['--pele-fg']! });
+
     return {
         root,
-        standalone: buildStandaloneSvg(svg, exportColors(options.appearance, stage)),
-        fileName: root.dataset.exportFileName || 'mermaid-diagram',
+        standalone,
+        fileName: root.dataset.exportFileName || text.fallbackFileName,
+        // abcjs labels scores with their title; Pele SVGs carry no `aria-label`.
+        alt: svg.getAttribute('aria-label') || text.label,
+        copyError: text.copyError,
         pngScale: options.pngScale,
     };
 }
@@ -94,8 +106,8 @@ function download(blob: Blob, fileName: string): void {
     setTimeout(() => URL.revokeObjectURL(url), OBJECT_URL_LIFETIME_MS);
 }
 
-function imageHtml(src: string, { width, height }: StandaloneSvg): string {
-    return `<img src="${src}" width="${Math.round(width)}" height="${Math.round(height)}" alt="Mermaid diagram">`;
+function imageHtml(src: string, { width, height }: StandaloneSvg, alt: string): string {
+    return `<img src="${src}" width="${Math.round(width)}" height="${Math.round(height)}" alt="${escapeAttribute(alt)}">`;
 }
 
 interface RenderedPng {
@@ -120,7 +132,7 @@ async function copyHtml(target: ExportTarget, html: string, reducedScale: number
     // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Joplin's webview API, not window.postMessage.
     const result = (await webviewApi.postMessage(message)) as CopyDiagramHtmlResult | undefined;
     if (!result?.ok) {
-        showStatus(target.root, 'Could not copy the diagram');
+        showStatus(target.root, target.copyError);
         return;
     }
     const status =
@@ -145,11 +157,11 @@ async function runExport(target: ExportTarget, action: ExportAction): Promise<vo
             break;
         }
         case 'copy-html-svg':
-            await copyHtml(target, imageHtml(svgDataUrl(standalone.markup), standalone));
+            await copyHtml(target, imageHtml(svgDataUrl(standalone.markup), standalone, target.alt));
             break;
         case 'copy-html-png': {
             const { canvas, reducedScale } = await renderPng(target);
-            await copyHtml(target, imageHtml(canvas.toDataURL('image/png'), standalone), reducedScale);
+            await copyHtml(target, imageHtml(canvas.toDataURL('image/png'), standalone, target.alt), reducedScale);
             break;
         }
     }
@@ -171,7 +183,8 @@ document.addEventListener('click', (event) => {
     };
 
     exportDiagram().catch((error: unknown) => {
-        logger.error('Could not export the diagram.', error);
-        showStatus(root, 'Could not export the diagram');
+        const { exportError } = CONTENT_KIND_TEXT[parseContentKind(root.dataset.contentKind)];
+        logger.error(`${exportError}.`, error);
+        showStatus(root, exportError);
     });
 });

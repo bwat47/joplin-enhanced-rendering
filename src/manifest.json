@@ -5,17 +5,18 @@
     "version": "0.6.0",
     "platforms": ["desktop", "mobile"],
     "name": "Enhanced Rendering",
-    "description": "Render Mermaid diagrams and KaTeX math directly in Joplin's Markdown editor",
+    "description": "Render Mermaid diagrams, ABC Music, and KaTeX math directly in Joplin's Markdown editor",
     "author": "bwat47",
     "homepage_url": "https://github.com/bwat47/joplin-enhanced-rendering",
     "repository_url": "https://github.com/bwat47/joplin-enhanced-rendering",
-    "keywords": ["editor", "markdown", "mermaid", "katex", "math", "live-preview"],
+    "keywords": ["editor", "markdown", "mermaid", "katex", "math", "live-preview", "abc", "notation", "music"],
     "categories": ["appearance", "editor"],
     "screenshots": [
         { "src": "images/mermaid.png", "label": "Mermaid rendering" },
         { "src": "images/mermaid-editing.png", "label": "Mermaid editing with preview" },
         { "src": "images/mermaid-fullscreen.png", "label": "Mermaid fullscreen dialog" },
-        { "src": "images/math.png", "label": "Math rendering" }
+        { "src": "images/math.png", "label": "Math rendering" },
+        { "src": "images/abc.png", "label": "ABC rendering" }
     ],
     "promo_tile": {
         "src": "images/promo_tile.png",

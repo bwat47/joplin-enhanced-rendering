@@ -32,9 +32,9 @@ export async function registerExportSettings(): Promise<void> {
             isEnum: true,
             value: DEFAULT_EXPORT_OPTIONS.appearance,
             options: EXPORT_APPEARANCE_LABELS,
-            label: 'Diagram export appearance',
+            label: 'Export appearance',
             description:
-                'Colors used when saving or copying Mermaid diagrams from the full-screen dialog. Light pastes best into most other apps.',
+                'Colors used when saving or copying Mermaid diagrams and ABC sheet music from the full-screen dialog. Light pastes best into most other apps.',
         },
         [PNG_SCALE_KEY]: {
             section: SECTION,
@@ -43,8 +43,8 @@ export async function registerExportSettings(): Promise<void> {
             isEnum: true,
             value: DEFAULT_EXPORT_OPTIONS.pngScale,
             options: Object.fromEntries(PNG_SCALES.map((scale) => [scale, `${scale}×`])),
-            label: 'Diagram PNG scale',
-            description: 'Resolution of exported PNG images, relative to the diagram size.',
+            label: 'Export PNG scale',
+            description: 'Resolution of exported PNG images, relative to the natural SVG size.',
         },
     });
 }
