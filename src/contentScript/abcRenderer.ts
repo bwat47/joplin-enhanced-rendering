@@ -118,10 +118,21 @@ function normalizeAbcSvg(svg: SVGSVGElement): { width: number; height: number } 
         svg.setAttribute('width', String(displayWidth));
         svg.setAttribute('height', String(displayHeight));
         svg.setAttribute('viewBox', `0 0 ${displayWidth / scale} ${displayHeight / scale}`);
-        svg.style.removeProperty('transform');
-        svg.style.removeProperty('-webkit-transform');
-        svg.style.removeProperty('-ms-transform');
-        svg.style.removeProperty('transform-origin');
+        for (const property of [
+            'transform',
+            '-webkit-transform',
+            '-ms-transform',
+            'transform-origin',
+            '-webkit-transform-origin-x',
+            '-webkit-transform-origin-y',
+            '-ms-transform-origin-x',
+            '-ms-transform-origin-y',
+        ]) {
+            svg.style.removeProperty(property);
+        }
+        if (!svg.getAttribute('style')?.trim()) {
+            svg.removeAttribute('style');
+        }
         width = displayWidth;
         height = displayHeight;
     } else if (width > 0 && height > 0 && !svg.getAttribute('viewBox')) {

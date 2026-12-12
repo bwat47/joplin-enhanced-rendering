@@ -70,7 +70,7 @@ describe('AbcWidget', () => {
             expect(height).toBeGreaterThan(0);
             expect(viewBox?.[2]).toBeCloseTo(width / 0.5);
             expect(viewBox?.[3]).toBeCloseTo(height / 0.5);
-            expect(svg.getAttribute('style') ?? '').not.toMatch(/transform:/);
+            expect(svg.getAttribute('style')).toBeNull();
         } finally {
             cleanup();
         }
