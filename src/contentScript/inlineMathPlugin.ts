@@ -12,8 +12,7 @@ import {
 import { extractInlineMath } from './mathExtraction';
 import { getMathMacroScope } from './mathMacros';
 import { MathWidget } from './mathWidget';
-import { getRevealSelection, hasRevealSelectionChanged } from './pointerRevealFreeze';
-import { rangeIntersectsSelection } from './renderUtils';
+import { getRevealSelection, hasRevealSelectionChanged, rangeIntersectsSelection } from './pointerRevealFreeze';
 
 function buildInlineMathDecorations(view: EditorView): DecorationSet {
     const state = view.state;

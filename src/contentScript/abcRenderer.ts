@@ -4,7 +4,8 @@ import JSON5 from 'json5';
 
 import { logger } from '../logger';
 import { createFullscreenButton } from './fullscreenButton';
-import { attachEditOnClick, attachPreviewPointerGuard, HEIGHT_CACHE_SIZE, LruCache } from './renderUtils';
+import { HEIGHT_CACHE_SIZE, LruCache } from './lruCache';
+import { attachEditOnClick, attachPreviewPointerGuard } from './widgetInteraction';
 
 type AbcRenderResult = { ok: true; svg: string; width: number; height: number } | { ok: false; error: string };
 

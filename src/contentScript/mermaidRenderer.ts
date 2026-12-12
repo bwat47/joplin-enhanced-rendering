@@ -3,8 +3,9 @@ import { PeleError, render as renderPele } from 'pele';
 
 import { logger } from '../logger';
 import { createFullscreenButton } from './fullscreenButton';
+import { HEIGHT_CACHE_SIZE, LruCache } from './lruCache';
 import { clearMermaidMathCache, renderMermaidMath } from './mermaidMath';
-import { attachEditOnClick, attachPreviewPointerGuard, HEIGHT_CACHE_SIZE, LruCache } from './renderUtils';
+import { attachEditOnClick, attachPreviewPointerGuard } from './widgetInteraction';
 
 type MermaidRenderResult = { ok: true; svg: string; width: number; height: number } | { ok: false; error: string };
 

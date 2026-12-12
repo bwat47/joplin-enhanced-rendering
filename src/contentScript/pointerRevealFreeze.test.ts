@@ -1,8 +1,9 @@
-import { EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { vi } from 'vitest';
 
 import { enhancedRenderingExtension } from './enhancedRendering';
+import { rangeIntersectsSelection } from './pointerRevealFreeze';
 import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
 import { RENDERED_MATH_BLOCK, RENDERED_MERMAID } from './testing/selectors';
 
@@ -182,5 +183,20 @@ describe('pointerRevealFreezeExtension', () => {
 
         expect(view.dom.querySelectorAll(RENDERED_MATH_BLOCK)).toHaveLength(0);
         expect(view.state.selection.main.head).toBe(doc.indexOf('x = 1'));
+    });
+});
+
+describe('rangeIntersectsSelection', () => {
+    it('detects inclusive boundary and interior cursor overlap', () => {
+        expect(rangeIntersectsSelection(EditorSelection.single(10), 10, 20)).toBe(true);
+        expect(rangeIntersectsSelection(EditorSelection.single(20), 10, 20)).toBe(true);
+        expect(rangeIntersectsSelection(EditorSelection.single(15), 10, 20)).toBe(true);
+        expect(rangeIntersectsSelection(EditorSelection.single(9), 10, 20)).toBe(false);
+        expect(rangeIntersectsSelection(EditorSelection.single(21), 10, 20)).toBe(false);
+    });
+
+    it('detects overlap across multi-range selections', () => {
+        const selection = EditorSelection.create([EditorSelection.cursor(0), EditorSelection.range(18, 25)]);
+        expect(rangeIntersectsSelection(selection, 10, 20)).toBe(true);
     });
 });

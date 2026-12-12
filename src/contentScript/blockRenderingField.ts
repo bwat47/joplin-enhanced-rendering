@@ -4,12 +4,12 @@ import { Decoration, EditorView, type DecorationSet, type WidgetType } from '@co
 
 import { AbcWidget } from './abcRenderer';
 import { getBlockMaxWidth, hasBlockMaxWidthChanged } from './blockWidth';
+import { extractFencedBlock, type FencedBlock } from './fencedBlock';
 import { extractBlockMath } from './mathExtraction';
 import { EMPTY_MACRO_SCOPE, getMathMacroScope, type MathMacroScope } from './mathMacros';
 import { MathWidget } from './mathWidget';
 import { MermaidWidget } from './mermaidRenderer';
-import { getRevealSelection, hasRevealSelectionChanged } from './pointerRevealFreeze';
-import { extractFencedBlock, rangeIntersectsSelection, type FencedBlock } from './renderUtils';
+import { getRevealSelection, hasRevealSelectionChanged, rangeIntersectsSelection } from './pointerRevealFreeze';
 
 type BlockKind = FencedBlock['language'] | 'math';
 

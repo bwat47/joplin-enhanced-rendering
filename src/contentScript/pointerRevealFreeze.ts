@@ -69,6 +69,19 @@ export function hasRevealSelectionChanged(startState: EditorState, nextState: Ed
     return !getRevealSelection(startState).eq(getRevealSelection(nextState));
 }
 
+/**
+ * Returns true if any range in `selection` touches or overlaps `[from, to]` (inclusive). Renderers
+ * pass {@link getRevealSelection} to decide whether a range shows its raw Markdown.
+ */
+export function rangeIntersectsSelection(selection: EditorSelection, from: number, to: number): boolean {
+    for (const range of selection.ranges) {
+        if (range.from <= to && range.to >= from) {
+            return true;
+        }
+    }
+    return false;
+}
+
 class PointerRevealFreezePlugin implements PluginValue {
     private destroyed = false;
 

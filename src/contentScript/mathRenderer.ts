@@ -2,9 +2,9 @@ import { ParseError, renderToString, type KatexOptions, type TrustContext } from
 
 import { logger } from '../logger';
 import { isSafeMathLinkUrl } from '../mathLinkUrl';
+import { LruCache } from './lruCache';
 import type { MathExpression } from './mathExtraction';
 import type { MathMacroScope } from './mathMacros';
-import { LruCache } from './renderUtils';
 
 export type MathRenderResult = { ok: true; html: string } | { ok: false; error: string };
 type KatexMacros = NonNullable<KatexOptions['macros']>;

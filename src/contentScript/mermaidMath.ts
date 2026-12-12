@@ -2,7 +2,7 @@ import { ParseError, renderToString, type TrustContext } from 'katex';
 import type { MathMarkup } from 'pele';
 
 import { logger } from '../logger';
-import { LruCache } from './renderUtils';
+import { LruCache } from './lruCache';
 
 const mermaidMathCache = new LruCache<string, MathMarkup | null>();
 
