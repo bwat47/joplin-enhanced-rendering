@@ -5,14 +5,9 @@ import type * as Katex from 'katex';
 import { vi } from 'vitest';
 
 import { blockRenderingExtension } from './blockRenderingField';
+import { getBlockMaxWidth, blockWidthExtension, quantizeBlockWidth, resetLastKnownBlockWidth } from './blockWidth';
 import * as mathRenderer from './mathRenderer';
 import * as mermaidRenderer from './mermaidRenderer';
-import {
-    getMermaidMaxWidth,
-    mermaidWidthExtension,
-    quantizeMermaidWidth,
-    resetLastKnownMermaidWidth,
-} from './mermaidWidth';
 import { pointerRevealFreezeExtension } from './pointerRevealFreeze';
 import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
 
@@ -77,7 +72,7 @@ function createView(doc: string, initialWidth: number): EditorView {
             extensions: [
                 createJoplinMarkdownExtension(),
                 pointerRevealFreezeExtension,
-                mermaidWidthExtension,
+                blockWidthExtension,
                 blockRenderingExtension,
             ],
         }),
@@ -86,37 +81,37 @@ function createView(doc: string, initialWidth: number): EditorView {
     return view;
 }
 
-describe('quantizeMermaidWidth', () => {
+describe('quantizeBlockWidth', () => {
     it('returns null for non-positive or non-finite widths', () => {
-        expect(quantizeMermaidWidth(0)).toBeNull();
-        expect(quantizeMermaidWidth(-100)).toBeNull();
-        expect(quantizeMermaidWidth(Number.NaN)).toBeNull();
-        expect(quantizeMermaidWidth(Number.POSITIVE_INFINITY)).toBeNull();
+        expect(quantizeBlockWidth(0)).toBeNull();
+        expect(quantizeBlockWidth(-100)).toBeNull();
+        expect(quantizeBlockWidth(Number.NaN)).toBeNull();
+        expect(quantizeBlockWidth(Number.POSITIVE_INFINITY)).toBeNull();
     });
 
     it('quantizes available content widths down to 64px buckets with a 256px floor', () => {
-        expect(quantizeMermaidWidth(100)).toBe(256);
-        expect(quantizeMermaidWidth(300)).toBe(256);
-        expect(quantizeMermaidWidth(360)).toBe(320);
-        expect(quantizeMermaidWidth(400)).toBe(320);
-        expect(quantizeMermaidWidth(700)).toBe(640);
-        expect(quantizeMermaidWidth(721)).toBe(640);
-        expect(quantizeMermaidWidth(722)).toBe(704);
+        expect(quantizeBlockWidth(100)).toBe(256);
+        expect(quantizeBlockWidth(300)).toBe(256);
+        expect(quantizeBlockWidth(360)).toBe(320);
+        expect(quantizeBlockWidth(400)).toBe(320);
+        expect(quantizeBlockWidth(700)).toBe(640);
+        expect(quantizeBlockWidth(721)).toBe(640);
+        expect(quantizeBlockWidth(722)).toBe(704);
     });
 
     it('requires headroom before growing into a larger bucket but shrinks immediately', () => {
         // Inner width = content width - 18px of block chrome.
-        expect(quantizeMermaidWidth(722, 640)).toBe(640); // 704 inner: 0px above 704
-        expect(quantizeMermaidWidth(745, 640)).toBe(640); // 727 inner: 23px above 704
-        expect(quantizeMermaidWidth(746, 640)).toBe(704); // 728 inner: 24px above 704
-        expect(quantizeMermaidWidth(745, 320)).toBe(640); // Multi-step growth stops one step short.
-        expect(quantizeMermaidWidth(721, 704)).toBe(640); // Shrinking ignores hysteresis.
-        expect(quantizeMermaidWidth(722, 704)).toBe(704);
-        expect(quantizeMermaidWidth(745, null)).toBe(704); // No active bucket: plain quantization.
+        expect(quantizeBlockWidth(722, 640)).toBe(640); // 704 inner: 0px above 704
+        expect(quantizeBlockWidth(745, 640)).toBe(640); // 727 inner: 23px above 704
+        expect(quantizeBlockWidth(746, 640)).toBe(704); // 728 inner: 24px above 704
+        expect(quantizeBlockWidth(745, 320)).toBe(640); // Multi-step growth stops one step short.
+        expect(quantizeBlockWidth(721, 704)).toBe(640); // Shrinking ignores hysteresis.
+        expect(quantizeBlockWidth(722, 704)).toBe(704);
+        expect(quantizeBlockWidth(745, null)).toBe(704); // No active bucket: plain quantization.
     });
 });
 
-describe('mermaidWidthExtension', () => {
+describe('blockWidthExtension', () => {
     let views: EditorView[] = [];
     let rafCallbacks: FrameRequestCallback[] = [];
     let nextFrameId = 1;
@@ -136,7 +131,7 @@ describe('mermaidWidthExtension', () => {
 
     beforeEach(() => {
         vi.useFakeTimers();
-        resetLastKnownMermaidWidth();
+        resetLastKnownBlockWidth();
         mermaidRenderer.clearMermaidRenderCache();
         mathRenderer.clearMathRenderCache();
         MockResizeObserver.instances = [];
@@ -157,7 +152,7 @@ describe('mermaidWidthExtension', () => {
             view.dom.parentElement?.remove();
         }
         views = [];
-        resetLastKnownMermaidWidth();
+        resetLastKnownBlockWidth();
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
         vi.useRealTimers();
@@ -171,13 +166,13 @@ describe('mermaidWidthExtension', () => {
         mathSpy.mockClear();
 
         const firstView = track(createView(doc, 380));
-        expect(getMermaidMaxWidth(firstView.state)).toBeNull();
+        expect(getBlockMaxWidth(firstView.state)).toBeNull();
         expect(widgetSpy).toHaveBeenCalledTimes(1);
         expect(mathSpy).toHaveBeenCalledTimes(1);
 
         await flushMeasureCycle();
 
-        expect(getMermaidMaxWidth(firstView.state)).toBe(320);
+        expect(getBlockMaxWidth(firstView.state)).toBe(320);
         expect(widgetSpy).toHaveBeenCalledTimes(2);
         expect(widgetSpy).toHaveBeenLastCalledWith(
             'flowchart LR\n  A[Start Process] --> B[Validate Input] --> C[Transform Data] --> D[Finish]',
@@ -185,13 +180,13 @@ describe('mermaidWidthExtension', () => {
             320,
             false
         );
-        // Math blocks must not re-render when Mermaid width changes.
+        // Math blocks must not re-render when the width bucket changes.
         expect(mathSpy).toHaveBeenCalledTimes(1);
 
         // Opening a second editor at the same pane width starts directly in the seeded 320px bucket.
         widgetSpy.mockClear();
         const secondView = track(createView(doc, 380));
-        expect(getMermaidMaxWidth(secondView.state)).toBe(320);
+        expect(getBlockMaxWidth(secondView.state)).toBe(320);
         expect(widgetSpy).toHaveBeenCalledTimes(1);
         expect(widgetSpy).toHaveBeenCalledWith(
             'flowchart LR\n  A[Start Process] --> B[Validate Input] --> C[Transform Data] --> D[Finish]',
@@ -208,7 +203,7 @@ describe('mermaidWidthExtension', () => {
         const doc = 'Intro\n\n```mermaid\nflowchart LR\n  A[One] --> B[Two] --> C[Three] --> D[Four]\n```';
         const view = track(createView(doc, 700));
         await flushMeasureCycle();
-        expect(getMermaidMaxWidth(view.state)).toBe(640);
+        expect(getBlockMaxWidth(view.state)).toBe(640);
 
         const contentObserver = MockResizeObserver.instances.find((observer) => observer.observed.has(view.contentDOM));
         expect(contentObserver).toBeDefined();
@@ -220,19 +215,19 @@ describe('mermaidWidthExtension', () => {
         contentObserver!.trigger();
         await flushMeasureCycle();
         vi.advanceTimersByTime(100);
-        expect(getMermaidMaxWidth(view.state)).toBe(640);
+        expect(getBlockMaxWidth(view.state)).toBe(640);
         expect(widgetSpy).not.toHaveBeenCalled();
 
         setElementClientWidth(view.contentDOM, 380);
         contentObserver!.trigger();
         await flushMeasureCycle();
         vi.advanceTimersByTime(100);
-        expect(getMermaidMaxWidth(view.state)).toBe(640);
+        expect(getBlockMaxWidth(view.state)).toBe(640);
         expect(widgetSpy).not.toHaveBeenCalled();
 
         // After debounce settles, only the final bucket (320) is applied once.
         vi.advanceTimersByTime(60);
-        expect(getMermaidMaxWidth(view.state)).toBe(320);
+        expect(getBlockMaxWidth(view.state)).toBe(320);
         expect(widgetSpy).toHaveBeenCalledTimes(1);
         expect(widgetSpy).toHaveBeenCalledWith(
             'flowchart LR\n  A[One] --> B[Two] --> C[Three] --> D[Four]',
@@ -253,7 +248,7 @@ describe('mermaidWidthExtension', () => {
         await flushMeasureCycle();
         vi.advanceTimersByTime(200);
 
-        expect(getMermaidMaxWidth(view.state)).toBe(320);
+        expect(getBlockMaxWidth(view.state)).toBe(320);
         expect(widgetSpy).not.toHaveBeenCalled();
     });
 
@@ -261,7 +256,7 @@ describe('mermaidWidthExtension', () => {
         const doc = 'Intro\n\n```mermaid\nflowchart LR\n  A[One] --> B[Two] --> C[Three] --> D[Four]\n```';
         const view = track(createView(doc, 721));
         await flushMeasureCycle();
-        expect(getMermaidMaxWidth(view.state)).toBe(640);
+        expect(getBlockMaxWidth(view.state)).toBe(640);
 
         const contentObserver = MockResizeObserver.instances.find((observer) => observer.observed.has(view.contentDOM));
         const widgetSpy = vi.spyOn(mermaidRenderer, 'MermaidWidget');
@@ -272,7 +267,7 @@ describe('mermaidWidthExtension', () => {
         await flushMeasureCycle();
         vi.advanceTimersByTime(200);
 
-        expect(getMermaidMaxWidth(view.state)).toBe(640);
+        expect(getBlockMaxWidth(view.state)).toBe(640);
         expect(widgetSpy).not.toHaveBeenCalled();
     });
 
@@ -285,7 +280,7 @@ describe('mermaidWidthExtension', () => {
         await flushMeasureCycle();
 
         // 420 viewport - 64 content padding = 356 available -> 320px bucket (without padding subtraction it would be 384).
-        expect(getMermaidMaxWidth(view.state)).toBe(320);
+        expect(getBlockMaxWidth(view.state)).toBe(320);
     });
 
     it('ignores height-only ResizeObserver callbacks without re-measuring', async () => {

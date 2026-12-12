@@ -4,8 +4,8 @@ import { ViewPlugin, type EditorView, type PluginValue } from '@codemirror/view'
 import { BLOCK_BORDER_WIDTH_PX, BLOCK_HORIZONTAL_PADDING_PX } from './blockStyle';
 
 const WIDTH_BUCKET_STEP_PX = 64;
-const MIN_MERMAID_WIDTH_PX = 256;
-const MERMAID_HORIZONTAL_CHROME_PX = 2 * (BLOCK_HORIZONTAL_PADDING_PX + BLOCK_BORDER_WIDTH_PX);
+const MIN_BLOCK_WIDTH_PX = 256;
+const BLOCK_HORIZONTAL_CHROME_PX = 2 * (BLOCK_HORIZONTAL_PADDING_PX + BLOCK_BORDER_WIDTH_PX);
 const RESIZE_DEBOUNCE_MS = 150;
 /**
  * Extra width required above a larger bucket before growing into it. Exceeds classic scrollbar
@@ -14,11 +14,11 @@ const RESIZE_DEBOUNCE_MS = 150;
 const GROW_HYSTERESIS_PX = 24;
 
 /**
- * Sets the active Mermaid width bucket. Dispatched by the width plugin after measuring; exported so
+ * Sets the active block width bucket. Dispatched by the width plugin after measuring; exported so
  * state-only tests can drive width changes without a mounted view.
  */
 // fallow-ignore-next-line test-only-export -- state-only tests drive width changes without a mounted view
-export const setMermaidMaxWidthEffect = StateEffect.define<number | null>();
+export const setBlockMaxWidthEffect = StateEffect.define<number | null>();
 
 let lastKnownWidthBucket: number | null = null;
 
@@ -32,17 +32,17 @@ let lastKnownWidthBucket: number | null = null;
  * 704), while 728 grows to 704.
  */
 // fallow-ignore-next-line test-only-export -- pure bucket/hysteresis logic is tested directly; edge cases are impractical through the resize plugin
-export function quantizeMermaidWidth(contentWidth: number, currentBucket: number | null = null): number | null {
+export function quantizeBlockWidth(contentWidth: number, currentBucket: number | null = null): number | null {
     if (!Number.isFinite(contentWidth) || contentWidth <= 0) {
         return null;
     }
 
-    const innerWidth = contentWidth - MERMAID_HORIZONTAL_CHROME_PX;
+    const innerWidth = contentWidth - BLOCK_HORIZONTAL_CHROME_PX;
     if (innerWidth <= 0) {
-        return MIN_MERMAID_WIDTH_PX;
+        return MIN_BLOCK_WIDTH_PX;
     }
 
-    const bucket = Math.max(MIN_MERMAID_WIDTH_PX, Math.floor(innerWidth / WIDTH_BUCKET_STEP_PX) * WIDTH_BUCKET_STEP_PX);
+    const bucket = Math.max(MIN_BLOCK_WIDTH_PX, Math.floor(innerWidth / WIDTH_BUCKET_STEP_PX) * WIDTH_BUCKET_STEP_PX);
     // `bucket > currentBucket` implies `bucket` is above the floor, so the step below is still valid.
     if (currentBucket !== null && bucket > currentBucket && innerWidth - bucket < GROW_HYSTERESIS_PX) {
         return bucket - WIDTH_BUCKET_STEP_PX;
@@ -55,13 +55,13 @@ export function quantizeMermaidWidth(contentWidth: number, currentBucket: number
  * Resets the module-level width bucket seed (useful in tests).
  */
 // fallow-ignore-next-line test-only-export -- tests reset the module-level width seed between cases
-export function resetLastKnownMermaidWidth(): void {
+export function resetLastKnownBlockWidth(): void {
     lastKnownWidthBucket = null;
 }
 
-function updateMermaidMaxWidth(value: number | null, transaction: Transaction): number | null {
+function updateBlockMaxWidth(value: number | null, transaction: Transaction): number | null {
     for (const effect of transaction.effects) {
-        if (effect.is(setMermaidMaxWidthEffect)) {
+        if (effect.is(setBlockMaxWidthEffect)) {
             return effect.value;
         }
     }
@@ -69,23 +69,23 @@ function updateMermaidMaxWidth(value: number | null, transaction: Transaction): 
     return value;
 }
 
-const mermaidWidthField = StateField.define<number | null>({
+const blockWidthField = StateField.define<number | null>({
     create: (): number | null => lastKnownWidthBucket,
-    update: updateMermaidMaxWidth,
+    update: updateBlockMaxWidth,
 });
 
 /**
- * Returns the active quantized `maxWidth` bucket for Mermaid diagrams, or `null` if unmeasured.
+ * Returns the active quantized `maxWidth` bucket for rendered blocks, or `null` if unmeasured.
  */
-export function getMermaidMaxWidth(state: EditorState): number | null {
-    return state.field(mermaidWidthField, false) ?? null;
+export function getBlockMaxWidth(state: EditorState): number | null {
+    return state.field(blockWidthField, false) ?? null;
 }
 
 /**
- * Returns true if the active Mermaid width bucket changed between `startState` and `nextState`.
+ * Returns true if the active block width bucket changed between `startState` and `nextState`.
  */
-export function hasMermaidMaxWidthChanged(startState: EditorState, nextState: EditorState): boolean {
-    return getMermaidMaxWidth(startState) !== getMermaidMaxWidth(nextState);
+export function hasBlockMaxWidthChanged(startState: EditorState, nextState: EditorState): boolean {
+    return getBlockMaxWidth(startState) !== getBlockMaxWidth(nextState);
 }
 
 function measureHorizontalPadding(element: HTMLElement): number {
@@ -122,7 +122,7 @@ function measureEditorAvailableWidth(view: EditorView): number {
     return Math.max(0, outerWidth - measureHorizontalPadding(view.contentDOM));
 }
 
-class MermaidWidthPlugin implements PluginValue {
+class BlockWidthPlugin implements PluginValue {
     private destroyed = false;
 
     private hasMeasured = false;
@@ -182,12 +182,12 @@ class MermaidWidthPlugin implements PluginValue {
     }
 
     private applyBucket(bucket: number): void {
-        if (this.destroyed || bucket === getMermaidMaxWidth(this.view.state)) {
+        if (this.destroyed || bucket === getBlockMaxWidth(this.view.state)) {
             return;
         }
 
         this.view.dispatch({
-            effects: setMermaidMaxWidthEffect.of(bucket),
+            effects: setBlockMaxWidthEffect.of(bucket),
         });
     }
 
@@ -211,7 +211,7 @@ class MermaidWidthPlugin implements PluginValue {
         }
 
         lastKnownWidthBucket = bucket;
-        const currentBucket = getMermaidMaxWidth(this.view.state);
+        const currentBucket = getBlockMaxWidth(this.view.state);
 
         if (!this.hasMeasured) {
             this.hasMeasured = true;
@@ -239,7 +239,7 @@ class MermaidWidthPlugin implements PluginValue {
         this.view.requestMeasure({
             key: this.measureKey,
             read: (view): number | null =>
-                quantizeMermaidWidth(measureEditorAvailableWidth(view), getMermaidMaxWidth(view.state)),
+                quantizeBlockWidth(measureEditorAvailableWidth(view), getBlockMaxWidth(view.state)),
             write: (bucket): void => {
                 this.handleMeasuredBucket(bucket);
             },
@@ -247,9 +247,9 @@ class MermaidWidthPlugin implements PluginValue {
     }
 }
 
-const mermaidWidthPlugin = ViewPlugin.fromClass(MermaidWidthPlugin);
+const blockWidthPlugin = ViewPlugin.fromClass(BlockWidthPlugin);
 
 /**
- * Tracks a coarse, debounced editor width bucket for adaptive Mermaid diagram layout.
+ * Tracks a coarse, debounced editor width bucket for adaptive Mermaid layout and ABC height estimates.
  */
-export const mermaidWidthExtension: Extension = [mermaidWidthField, mermaidWidthPlugin];
+export const blockWidthExtension: Extension = [blockWidthField, blockWidthPlugin];

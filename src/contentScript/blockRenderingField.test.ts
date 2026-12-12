@@ -7,14 +7,9 @@ import { vi } from 'vitest';
 
 import * as abcRenderer from './abcRenderer';
 import { blockRenderingExtension } from './blockRenderingField';
+import { getBlockMaxWidth, blockWidthExtension, resetLastKnownBlockWidth, setBlockMaxWidthEffect } from './blockWidth';
 import * as mathRenderer from './mathRenderer';
 import * as mermaidRenderer from './mermaidRenderer';
-import {
-    getMermaidMaxWidth,
-    mermaidWidthExtension,
-    resetLastKnownMermaidWidth,
-    setMermaidMaxWidthEffect,
-} from './mermaidWidth';
 import { pointerRevealFreezeExtension } from './pointerRevealFreeze';
 import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
 
@@ -44,7 +39,7 @@ function createWidthAwareState(doc: string, anchor = 0): EditorState {
         extensions: [
             createJoplinMarkdownExtension(),
             pointerRevealFreezeExtension,
-            mermaidWidthExtension,
+            blockWidthExtension,
             blockRenderingExtension,
         ],
     });
@@ -53,7 +48,7 @@ function createWidthAwareState(doc: string, anchor = 0): EditorState {
 }
 
 function setWidth(state: EditorState, width: number | null): EditorState {
-    return state.update({ effects: setMermaidMaxWidthEffect.of(width) }).state;
+    return state.update({ effects: setBlockMaxWidthEffect.of(width) }).state;
 }
 
 interface CollectedDecoration {
@@ -263,7 +258,7 @@ describe('blockRenderingField live previews', () => {
     const mermaidEnd = doc.indexOf('```\n\n$$') + 3;
 
     beforeEach(() => {
-        resetLastKnownMermaidWidth();
+        resetLastKnownBlockWidth();
         mermaidRenderer.clearMermaidRenderCache();
         mathRenderer.clearMathRenderCache();
     });
@@ -311,7 +306,7 @@ describe('blockRenderingField Mermaid width changes', () => {
     const editOffset = doc.indexOf('flowchart') - doc.indexOf('```');
 
     beforeEach(() => {
-        resetLastKnownMermaidWidth();
+        resetLastKnownBlockWidth();
         mermaidRenderer.clearMermaidRenderCache();
         mathRenderer.clearMathRenderCache();
     });
@@ -322,7 +317,7 @@ describe('blockRenderingField Mermaid width changes', () => {
 
         const after = setWidth(before, 512);
 
-        expect(getMermaidMaxWidth(after)).toBe(512);
+        expect(getBlockMaxWidth(after)).toBe(512);
         expectEqWidgets(blockWidgets(after), [
             new mermaidRenderer.MermaidWidget(mermaidSource, editOffset, 512),
             beforeMath!,
@@ -347,7 +342,7 @@ describe('blockRenderingField Mermaid width changes', () => {
 
         state = state.update({
             changes: { from: 0, insert: 'Edited ' },
-            effects: setMermaidMaxWidthEffect.of(512),
+            effects: setBlockMaxWidthEffect.of(512),
         }).state;
 
         expect(countBlockDecorations(state)).toBe(2);
@@ -363,7 +358,7 @@ describe('blockRenderingField ABC width changes', () => {
     const editOffset = doc.indexOf('X:1') - doc.indexOf('```');
 
     beforeEach(() => {
-        resetLastKnownMermaidWidth();
+        resetLastKnownBlockWidth();
         abcRenderer.clearAbcRenderCache();
     });
 

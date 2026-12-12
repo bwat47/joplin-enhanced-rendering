@@ -12,10 +12,10 @@ import {
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 
 import { AbcWidget } from './abcRenderer';
+import { getBlockMaxWidth, hasBlockMaxWidthChanged } from './blockWidth';
 import { getMathMacroScope } from './mathMacros';
 import { EMPTY_MACRO_SCOPE, extractBlockMath, MathWidget, type MathMacroScope } from './mathRenderer';
 import { MermaidWidget } from './mermaidRenderer';
-import { getMermaidMaxWidth, hasMermaidMaxWidthChanged } from './mermaidWidth';
 import { getRevealSelection, hasRevealSelectionChanged, isReleasingFrozenSelection } from './pointerRevealFreeze';
 import { extractFencedBlock, rangeIntersectsSelection, type FencedBlock } from './renderUtils';
 
@@ -45,15 +45,15 @@ interface BlockRenderingState {
  * Decorations are rebuilt freely. Widgets render lazily when mounted, the renderers cache their
  * output, and CodeMirror keeps the mounted DOM when a new widget is `eq` to the old one.
  */
-function createBlockDecoration(block: BlockEntry, mermaidMaxWidth: number | null): Range<Decoration> {
+function createBlockDecoration(block: BlockEntry, maxWidth: number | null): Range<Decoration> {
     const { kind, source, rendered } = block;
     const editOffset = rendered ? block.editOffset : 0;
     const preview = !rendered;
     let widget;
     if (kind === 'mermaid') {
-        widget = new MermaidWidget(source, editOffset, mermaidMaxWidth ?? undefined, preview);
+        widget = new MermaidWidget(source, editOffset, maxWidth ?? undefined, preview);
     } else if (kind === 'abc') {
-        widget = new AbcWidget(source, editOffset, mermaidMaxWidth ?? undefined, preview);
+        widget = new AbcWidget(source, editOffset, maxWidth ?? undefined, preview);
     } else {
         widget = new MathWidget(source, true, editOffset, preview, block.macroScope);
     }
@@ -63,8 +63,8 @@ function createBlockDecoration(block: BlockEntry, mermaidMaxWidth: number | null
         : Decoration.widget({ widget, block: true, side: 1 }).range(block.replaceTo);
 }
 
-function createBlockState(blocks: readonly BlockEntry[], mermaidMaxWidth: number | null): BlockRenderingState {
-    const decorations = blocks.map((block) => createBlockDecoration(block, mermaidMaxWidth));
+function createBlockState(blocks: readonly BlockEntry[], maxWidth: number | null): BlockRenderingState {
+    const decorations = blocks.map((block) => createBlockDecoration(block, maxWidth));
     return { blocks, decorations: Decoration.set(decorations, true) };
 }
 
@@ -125,22 +125,22 @@ function applyRevealSelection(blocks: readonly BlockEntry[], revealSelection: Ed
  */
 const blockRenderingField = StateField.define<BlockRenderingState>({
     create(state): BlockRenderingState {
-        return createBlockState(collectBlocks(state), getMermaidMaxWidth(state));
+        return createBlockState(collectBlocks(state), getBlockMaxWidth(state));
     },
     update(value, transaction): BlockRenderingState {
         const state = transaction.state;
-        const mermaidMaxWidth = getMermaidMaxWidth(state);
+        const maxWidth = getBlockMaxWidth(state);
         if (transaction.docChanged || syntaxTree(state) !== syntaxTree(transaction.startState)) {
-            return createBlockState(collectBlocks(state), mermaidMaxWidth);
+            return createBlockState(collectBlocks(state), maxWidth);
         }
 
-        const widthChanged = hasMermaidMaxWidthChanged(transaction.startState, state);
+        const widthChanged = hasBlockMaxWidthChanged(transaction.startState, state);
         if (!widthChanged && !hasRevealSelectionChanged(transaction.startState, state)) {
             return value;
         }
 
         const blocks = applyRevealSelection(value.blocks, getRevealSelection(state));
-        return widthChanged || blocks !== value.blocks ? createBlockState(blocks, mermaidMaxWidth) : value;
+        return widthChanged || blocks !== value.blocks ? createBlockState(blocks, maxWidth) : value;
     },
     provide: (field) => EditorView.decorations.from(field, (value) => value.decorations),
 });

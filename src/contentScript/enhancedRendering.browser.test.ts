@@ -14,12 +14,12 @@ import { drawSelection, EditorView, rectangularSelection } from '@codemirror/vie
 import { afterEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
+import { resetLastKnownBlockWidth } from './blockWidth';
 import { enhancedRenderingExtension } from './enhancedRendering';
 import { fullscreenHandler, type FullscreenRequest } from './fullscreenButton';
 import { clearMermaidRenderCache, MermaidWidget } from './mermaidRenderer';
-import { resetLastKnownMermaidWidth } from './mermaidWidth';
+import { resizeAndWaitForBlockWidth } from './testing/blockResize';
 import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
-import { resizeAndWaitForMermaidWidth } from './testing/mermaidResize';
 import {
     BLOCK_PREVIEW,
     FULLSCREEN_BUTTON,
@@ -89,7 +89,7 @@ describe('enhancedRenderingExtension (browser)', () => {
         }
         views = [];
         clearMermaidRenderCache();
-        resetLastKnownMermaidWidth();
+        resetLastKnownBlockWidth();
     });
 
     it('renders a Pele Mermaid SVG with non-zero layout dimensions and supports click-to-edit', async () => {
@@ -545,7 +545,7 @@ describe('enhancedRenderingExtension (browser)', () => {
         expect(wideWidth).toBeGreaterThan(wideHeight);
 
         // Narrow the editor container and wait for the debounced width update.
-        await resizeAndWaitForMermaidWidth(view, parent, '360px');
+        await resizeAndWaitForBlockWidth(view, parent, '360px');
 
         const narrowSvg = view.dom.querySelector<SVGSVGElement>(`${RENDERED_MERMAID} > svg.pele`)!;
         const narrowWidth = Number(narrowSvg.getAttribute('width'));
@@ -554,7 +554,7 @@ describe('enhancedRenderingExtension (browser)', () => {
         expect(narrowHeight).toBeGreaterThan(narrowWidth);
 
         // Widen back to desktop width and verify it returns to horizontal layout.
-        await resizeAndWaitForMermaidWidth(view, parent, '700px');
+        await resizeAndWaitForBlockWidth(view, parent, '700px');
 
         const restoredSvg = view.dom.querySelector<SVGSVGElement>(`${RENDERED_MERMAID} > svg.pele`)!;
         expect(Number(restoredSvg.getAttribute('width'))).toBeGreaterThan(Number(restoredSvg.getAttribute('height')));
@@ -599,7 +599,7 @@ describe('enhancedRenderingExtension (browser)', () => {
         expect(initialWidgets[1]!.estimatedHeight).toBe(-1);
 
         // Narrow the pane: only the mounted diagram re-renders; the off-screen one stays unrendered.
-        await resizeAndWaitForMermaidWidth(view, view.dom.parentElement!, '360px');
+        await resizeAndWaitForBlockWidth(view, view.dom.parentElement!, '360px');
         const narrowedWidgets = getMermaidWidgets();
         expect(narrowedWidgets).toHaveLength(2);
         expect(view.dom.querySelectorAll(RENDERED_MERMAID)).toHaveLength(1);

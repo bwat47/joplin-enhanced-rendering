@@ -9,12 +9,12 @@ import { peleThemeVariables } from '../peleTheme';
 import { blockRenderingExtension } from './blockRenderingField';
 import { blockSelectionSnapFilter } from './blockSelectionSnap';
 import { BLOCK_BORDER_WIDTH_PX, BLOCK_HORIZONTAL_PADDING_PX } from './blockStyle';
+import { blockWidthExtension } from './blockWidth';
 import { fragmentNavigationExtension } from './fragmentNavigation';
 import { fullscreenHandler, type FullscreenRequest } from './fullscreenButton';
 import { inlineMathPlugin } from './inlineMathPlugin';
 import { mathLinkHandler } from './mathLinks';
 import { mathMacroExtension } from './mathMacros';
-import { mermaidWidthExtension } from './mermaidWidth';
 import { pointerRevealFreezeExtension } from './pointerRevealFreeze';
 
 /**
@@ -55,7 +55,7 @@ const enhancedRenderingTheme = EditorView.baseTheme({
         transition: 'border-color 120ms ease',
     },
     // Live preview below revealed block source. Inset shadows frame it without changing the
-    // border box that Mermaid width measurement budgets for.
+    // border box that block width measurement budgets for.
     '.cm-enhanced-rendering-preview': {
         cursor: 'default',
         boxShadow:
@@ -203,12 +203,12 @@ const enhancedRenderingTheme = EditorView.baseTheme({
  * Combined CodeMirror 6 extension for enhanced rendering.
  *
  * Extension order matters: `blockRenderingExtension` reads `pointerRevealFreezeExtension`,
- * `mermaidWidthExtension`, and `mathMacroExtension` via `state.field(..., false)` during
+ * `blockWidthExtension`, and `mathMacroExtension` via `state.field(..., false)` during
  * `create`/`update`, so all three must precede it.
  */
 export const enhancedRenderingExtension: Extension = [
     pointerRevealFreezeExtension,
-    mermaidWidthExtension,
+    blockWidthExtension,
     mathMacroExtension,
     blockRenderingExtension,
     blockSelectionSnapFilter,
