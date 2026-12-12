@@ -90,6 +90,30 @@ describe('AbcWidget', () => {
         }
     });
 
+    it('shows an empty-block error when nothing follows a trailing --- separator', () => {
+        const { dom, cleanup } = mountWidget(new AbcWidget('{ scale: 0.5 }\n---', 7));
+        try {
+            expect(dom.dataset.renderError).toBe('true');
+            expect(dom.querySelector('.cm-enhanced-rendering-error')?.textContent).toContain(
+                'ABC notation block is empty'
+            );
+            expect(dom.querySelector('svg')).toBeNull();
+        } finally {
+            cleanup();
+        }
+    });
+
+    it('preserves ABC markup after a second --- separator', () => {
+        const source = `{ staffwidth: 300 }\n---\nX:1\nT: Demo\n---\nK:C\nW: After second separator\nCDEF|`;
+        const { dom, cleanup } = mountWidget(new AbcWidget(source, 7));
+        try {
+            expect(dom.dataset.renderError).toBeUndefined();
+            expect(dom.textContent).toContain('After second separator');
+        } finally {
+            cleanup();
+        }
+    });
+
     it('marks live previews with the preview class and aria-label', () => {
         const { dom, cleanup } = mountWidget(new AbcWidget(TUNE, 0, undefined, true));
         try {

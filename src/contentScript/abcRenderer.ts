@@ -15,8 +15,9 @@ type ParsedAbcContent = { ok: true; markup: string; options: AbcVisualParams } |
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ABC_WIDGET_PADDING_PX = 16;
 
-// Matches Joplin's ABC rule separator between optional JSON5 options and ABC markup.
-const OPTIONS_SEPARATOR_PATTERN = /\n---\n/g;
+// Matches Joplin's ABC rule separator between optional JSON5 options and ABC markup, e.g.
+// `{ scale: 0.5 }\n---\nX:1...` or `{ scale: 0.5 }\n---` (when no markup follows yet).
+const OPTIONS_SEPARATOR_PATTERN = /\n---(?:\n|$)/;
 
 // Matches abcjs's inline CSS scale transform, e.g. `scale(0.5,0.5)` or `scale(0.5)`.
 const SCALE_TRANSFORM_PATTERN = /^scale\(([^,)]+)(?:,([^)]+))?\)$/;
@@ -59,23 +60,23 @@ function parseAbcOptions(rawOptions: string): { ok: true; options: AbcVisualPara
 }
 
 /**
- * Splits a Joplin ABC block into optional JSON5 `abcjs` options (before `\n---\n`) and the ABC
- * notation markup. Mirrors Joplin's built-in `abc` Markdown rule.
+ * Splits a Joplin ABC block into optional JSON5 `abcjs` options (before the first `---` line) and
+ * the ABC notation markup. Mirrors Joplin's built-in `abc` Markdown rule.
  */
 function parseAbcContent(source: string): ParsedAbcContent {
-    const pieces = source.split(OPTIONS_SEPARATOR_PATTERN);
-    if (pieces.length < 2) {
+    const match = OPTIONS_SEPARATOR_PATTERN.exec(source);
+    if (!match) {
         return { ok: true, markup: source.trim(), options: {} };
     }
 
-    const parsedOptions = parseAbcOptions(pieces[0] ?? '');
+    const parsedOptions = parseAbcOptions(source.slice(0, match.index));
     if (!parsedOptions.ok) {
         return parsedOptions;
     }
 
     return {
         ok: true,
-        markup: (pieces[1] ?? '').trim(),
+        markup: source.slice(match.index + match[0].length).trim(),
         options: parsedOptions.options,
     };
 }
