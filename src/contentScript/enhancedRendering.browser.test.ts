@@ -15,12 +15,18 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
 import { enhancedRenderingExtension } from './enhancedRendering';
-import { mermaidFullscreenHandler, type MermaidFullscreenRequest } from './mermaidFullscreenButton';
+import { fullscreenHandler, type FullscreenRequest } from './fullscreenButton';
 import { clearMermaidRenderCache, MermaidWidget } from './mermaidRenderer';
 import { resetLastKnownMermaidWidth } from './mermaidWidth';
 import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
 import { resizeAndWaitForMermaidWidth } from './testing/mermaidResize';
-import { BLOCK_PREVIEW, FULLSCREEN_BUTTON, RENDERED_MATH_BLOCK, RENDERED_MERMAID } from './testing/selectors';
+import {
+    BLOCK_PREVIEW,
+    FULLSCREEN_BUTTON,
+    RENDERED_ABC,
+    RENDERED_MATH_BLOCK,
+    RENDERED_MERMAID,
+} from './testing/selectors';
 
 // Match Joplin's createEditor.ts, which disables Chrome EditContext and uses contenteditable.
 (EditorView as unknown as { EDIT_CONTEXT: boolean }).EDIT_CONTEXT = false;
@@ -107,10 +113,8 @@ describe('enhancedRenderingExtension (browser)', () => {
 
     it('opens a diagram full screen from its corner button without revealing the source', async () => {
         const doc = 'Heading\n\n```mermaid\nflowchart LR\n  A[Input] --> B[Output]\n```\n\nFooter';
-        const requests: MermaidFullscreenRequest[] = [];
-        const view = track(
-            createBrowserView(doc, 0, [mermaidFullscreenHandler.of((request) => requests.push(request))])
-        );
+        const requests: FullscreenRequest[] = [];
+        const view = track(createBrowserView(doc, 0, [fullscreenHandler.of((request) => requests.push(request))]));
 
         const widget = view.dom.querySelector<HTMLElement>(RENDERED_MERMAID)!;
         const button = widget.querySelector<HTMLButtonElement>(FULLSCREEN_BUTTON)!;
@@ -179,9 +183,9 @@ describe('enhancedRenderingExtension (browser)', () => {
 
     it('opens a diagram full screen on tap and cancels the tap so no keyboard or click follows', () => {
         const doc = '```mermaid\nflowchart LR\n  A --> B\n```\n\nFooter';
-        const requests: MermaidFullscreenRequest[] = [];
+        const requests: FullscreenRequest[] = [];
         const view = track(
-            createBrowserView(doc, doc.length, [mermaidFullscreenHandler.of((request) => requests.push(request))])
+            createBrowserView(doc, doc.length, [fullscreenHandler.of((request) => requests.push(request))])
         );
         const button = view.dom.querySelector<HTMLButtonElement>(`${RENDERED_MERMAID} ${FULLSCREEN_BUTTON}`)!;
         const rect = button.getBoundingClientRect();
@@ -212,11 +216,9 @@ describe('enhancedRenderingExtension (browser)', () => {
 
     it('shows the full-screen button on the live preview below revealed source', () => {
         const doc = '```mermaid\nflowchart LR\n  A --> B\n```\n\nFooter';
-        const requests: MermaidFullscreenRequest[] = [];
+        const requests: FullscreenRequest[] = [];
         const view = track(
-            createBrowserView(doc, doc.indexOf('A -->'), [
-                mermaidFullscreenHandler.of((request) => requests.push(request)),
-            ])
+            createBrowserView(doc, doc.indexOf('A -->'), [fullscreenHandler.of((request) => requests.push(request))])
         );
 
         view.dom.querySelector<HTMLButtonElement>(`${BLOCK_PREVIEW} ${FULLSCREEN_BUTTON}`)?.click();
@@ -230,6 +232,38 @@ describe('enhancedRenderingExtension (browser)', () => {
 
         expect(view.dom.querySelector(RENDERED_MERMAID)).not.toBeNull();
         expect(view.dom.querySelector(FULLSCREEN_BUTTON)).toBeNull();
+    });
+
+    it('renders ABC sheet music scaled to fit, matching editor theme color, with full-screen button', async () => {
+        const doc = "Heading\n\n```abc\nX:1\nT: Cooley's\nM: 4/4\nL: 1/8\nK: G\n|:D2|EB{c}BA B2 EB|\n```\n\nFooter";
+        const requests: FullscreenRequest[] = [];
+        const view = track(
+            createBrowserView(doc, 0, [
+                EditorView.theme({ '&': { width: '400px', '--joplin-color': 'rgb(221, 221, 221)' } }, { dark: true }),
+                fullscreenHandler.of((request) => requests.push(request)),
+            ])
+        );
+
+        const widget = view.dom.querySelector<HTMLElement>(RENDERED_ABC)!;
+        const svg = widget.querySelector<SVGSVGElement>('svg')!;
+        const button = widget.querySelector<HTMLButtonElement>(FULLSCREEN_BUTTON)!;
+        expect(svg).not.toBeNull();
+        expect(button).not.toBeNull();
+
+        // Scales down to fit inside the 400px editor without horizontal overflow.
+        expect(svg.getBoundingClientRect().width).toBeLessThanOrEqual(widget.clientWidth);
+        expect(getComputedStyle(svg).color).toBe('rgb(221, 221, 221)');
+        expect(svg.getAttribute('fill')).toBe('currentColor');
+
+        await userEvent.hover(widget);
+        await expect.poll(() => getComputedStyle(button).opacity).toBe('1');
+        await userEvent.click(button, { delay: 100 });
+
+        expect(requests).toHaveLength(1);
+        expect(requests[0]?.kind).toBe('abc');
+        expect(requests[0]?.dark).toBe(true);
+        expect(requests[0]?.svg).toContain('fill="currentColor"');
+        expect(view.state.selection.main.head).toBe(0);
     });
 
     it('restores KaTeX_Main font family despite Joplin span font-family: inherit rule', () => {

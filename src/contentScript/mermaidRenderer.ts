@@ -4,18 +4,18 @@ import type { SyntaxNodeRef } from '@lezer/common';
 import { PeleError, render as renderPele } from 'pele';
 
 import { logger } from '../logger';
+import { createFullscreenButton } from './fullscreenButton';
 import { renderMermaidMath } from './mathRenderer';
-import { createFullscreenButton } from './mermaidFullscreenButton';
-import { attachEditOnClick, attachPreviewPointerGuard, dedentLines, HEIGHT_CACHE_SIZE, LruCache } from './renderUtils';
+import {
+    attachEditOnClick,
+    attachPreviewPointerGuard,
+    extractFencedBlock,
+    HEIGHT_CACHE_SIZE,
+    LruCache,
+    type FencedBlock,
+} from './renderUtils';
 
-export interface MermaidBlock {
-    from: number;
-    to: number;
-    replaceFrom: number;
-    replaceTo: number;
-    editOffset: number;
-    source: string;
-}
+export type MermaidBlock = FencedBlock;
 
 type MermaidRenderResult = { ok: true; svg: string; width: number; height: number } | { ok: false; error: string };
 
@@ -23,9 +23,6 @@ const MERMAID_CACHE_SENTINEL = '__joplin_er_pele_id__';
 // The full-screen dialog shows one diagram in its own document, so a fixed ID prefix is unique there.
 const FULLSCREEN_ID_PREFIX = 'er-fs-';
 const MERMAID_WIDGET_PADDING_PX = 16;
-
-// Matches the first whitespace-delimited token of a fenced code info string, e.g. `mermaid` in `mermaid title="Demo"`.
-const INFO_LANGUAGE_PATTERN = /^\s*(\S+)/;
 
 let mermaidCache = new LruCache<string, MermaidRenderResult>();
 // Last rendered widget height per source at any width, used to estimate off-screen diagrams
@@ -46,79 +43,12 @@ export function clearMermaidRenderCache(renderCacheSize?: number): void {
     lastKnownHeights.clear();
 }
 
-function getFenceChildren(node: SyntaxNodeRef): {
-    info: { from: number; to: number } | null;
-    openMark: { from: number; to: number } | null;
-    closeMark: { from: number; to: number } | null;
-} {
-    let info: { from: number; to: number } | null = null;
-    let openMark: { from: number; to: number } | null = null;
-    let closeMark: { from: number; to: number } | null = null;
-
-    for (let child = node.node.firstChild; child; child = child.nextSibling) {
-        if (child.name === 'CodeInfo' && !info) {
-            info = { from: child.from, to: child.to };
-        } else if (child.name === 'CodeMark') {
-            if (!openMark) {
-                openMark = { from: child.from, to: child.to };
-            } else {
-                closeMark = { from: child.from, to: child.to };
-            }
-        }
-    }
-
-    return { info, openMark, closeMark };
-}
-
 /**
  * Extracts a closed ` ```mermaid ` fenced code block from a Lezer `FencedCode` node.
  * Returns `null` for non-Mermaid fences, unclosed fences, blockquoted fences, or empty blocks.
  */
 export function extractMermaidBlock(state: EditorState, node: SyntaxNodeRef): MermaidBlock | null {
-    if (node.name !== 'FencedCode') {
-        return null;
-    }
-
-    const { info, openMark, closeMark } = getFenceChildren(node);
-    if (!info || !openMark || !closeMark) {
-        return null;
-    }
-
-    const infoMatch = INFO_LANGUAGE_PATTERN.exec(state.sliceDoc(info.from, info.to));
-    if (infoMatch?.[1]?.toLowerCase() !== 'mermaid') {
-        return null;
-    }
-
-    const openLine = state.doc.lineAt(openMark.from);
-    const closeLine = state.doc.lineAt(closeMark.from);
-    const leadingText = state.sliceDoc(openLine.from, openMark.from);
-
-    // Skip blockquoted or inline-prefixed fences (e.g. `> ```mermaid`) so replacing the lines
-    // never drops or orphans leading Markdown container markers.
-    if (leadingText.trim() !== '') {
-        return null;
-    }
-
-    const bodyStart = openLine.to + 1;
-    const bodyEnd = closeLine.from;
-    if (bodyStart >= bodyEnd) {
-        return null;
-    }
-
-    const rawBody = state.sliceDoc(bodyStart, bodyEnd).replace(/\n$/, '');
-    const source = dedentLines(rawBody, leadingText);
-    if (source.trim() === '') {
-        return null;
-    }
-
-    return {
-        from: node.from,
-        to: node.to,
-        replaceFrom: openLine.from,
-        replaceTo: closeLine.to,
-        editOffset: bodyStart - openLine.from,
-        source,
-    };
+    return extractFencedBlock(state, node, 'mermaid');
 }
 
 function normalizeMaxWidth(maxWidth: number | undefined): number | undefined {
@@ -287,7 +217,7 @@ export class MermaidWidget extends WidgetType {
         if (result.ok) {
             const uniquePrefix = `er-m${++widgetInstanceCounter}-`;
             container.innerHTML = result.svg.split(MERMAID_CACHE_SENTINEL).join(uniquePrefix);
-            const button = createFullscreenButton(view, () => renderFullscreenSvg(this.source));
+            const button = createFullscreenButton(view, () => renderFullscreenSvg(this.source), 'mermaid');
             if (button) {
                 container.appendChild(button);
             }

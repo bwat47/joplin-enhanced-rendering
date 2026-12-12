@@ -15,10 +15,11 @@ const SVG =
 const postMessage = vi.fn<(message: unknown) => Promise<unknown>>();
 const downloads: { name: string; href: string }[] = [];
 
-function mountDialog(appearance: ExportAppearance, pngScale = 2, svg = SVG): void {
+function mountDialog(appearance: ExportAppearance, pngScale = 2, svg = SVG, kind: 'mermaid' | 'abc' = 'mermaid'): void {
     document.body.innerHTML = renderFullscreenDialogHtml({
         svg,
         dark: false,
+        kind,
         openId: 1,
         exportConfig: { options: { appearance, pngScale }, fileName: 'My note' },
     });
@@ -170,5 +171,20 @@ describe('full-screen export menu (browser)', () => {
         } finally {
             document.documentElement.style.removeProperty('--joplin-background-color');
         }
+    });
+
+    it('exports ABC sheet music with foreground color, background, and sheet music alt text', async () => {
+        const abcSvg =
+            '<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" aria-label="Sheet Music for &quot;Cooley\'s&quot;" viewBox="0 0 100 50" width="100" height="50">' +
+            '<rect x="10" y="10" width="30" height="30" fill="currentColor"/></svg>';
+        postMessage.mockResolvedValue({ ok: true });
+        mountDialog('dark', 2, abcSvg, 'abc');
+        await chooseExport('copy-html-svg');
+
+        const img = await copiedHtml();
+        expect(img.getAttribute('alt')).toBe('Sheet Music for "Cooley\'s"');
+        const markup = atob(img.getAttribute('src')!.split(',')[1]!);
+        expect(markup).toContain('color:#dddddd');
+        expect(markup).toContain('fill="#1d2024"');
     });
 });

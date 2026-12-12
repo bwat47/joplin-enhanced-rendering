@@ -5,7 +5,7 @@
 
 import joplin from 'api';
 import type { ViewHandle } from 'api/types';
-import type { OpenMermaidFullscreenMessage } from '../contentScriptMessages';
+import type { FullscreenContentKind, OpenFullscreenMessage } from '../contentScriptMessages';
 import { DEFAULT_EXPORT_OPTIONS, type ExportOptions } from '../exportOptions';
 import { logger } from '../logger';
 import { readExportSettings } from '../settings';
@@ -83,13 +83,13 @@ async function loadExportOptions(): Promise<ExportOptions> {
     }
 }
 
-async function loadExportConfig(): Promise<DialogExportConfig> {
+async function loadExportConfig(kind: FullscreenContentKind): Promise<DialogExportConfig> {
     const [options, noteTitle] = await Promise.all([loadExportOptions(), selectedNoteTitle()]);
-    return { options, fileName: diagramFileName(noteTitle) };
+    return { options, fileName: diagramFileName(noteTitle, kind) };
 }
 
-/** Shows a diagram in the full-screen dialog and resolves once the user closes it. */
-export async function openFullscreenDialog({ svg, dark }: OpenMermaidFullscreenMessage): Promise<void> {
+/** Shows a diagram or score in the full-screen dialog and resolves once the user closes it. */
+export async function openFullscreenDialog({ svg, dark, kind }: OpenFullscreenMessage): Promise<void> {
     if (!dialogHandle) {
         logger.warn('Full-screen diagram dialog is not available.');
         return;
@@ -102,8 +102,8 @@ export async function openFullscreenDialog({ svg, dark }: OpenMermaidFullscreenM
     isDialogOpen = true;
     try {
         // Read on every opening so changed settings and the current note's title apply.
-        const exportConfig = exportEnabled ? await loadExportConfig() : null;
-        const html = renderFullscreenDialogHtml({ svg, dark, openId: ++openCount, exportConfig });
+        const exportConfig = exportEnabled ? await loadExportConfig(kind) : null;
+        const html = renderFullscreenDialogHtml({ svg, dark, kind, openId: ++openCount, exportConfig });
         await joplin.views.dialogs.setHtml(dialogHandle, html);
         await joplin.views.dialogs.open(dialogHandle);
     } catch (error) {

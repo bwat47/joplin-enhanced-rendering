@@ -71,4 +71,23 @@ describe('renderFullscreenDialogHtml', () => {
             ['copy-html-png', 'Copy as HTML (PNG)'],
         ]);
     });
+
+    it('themes and labels ABC sheet music without Pele variables', () => {
+        const html = renderFullscreenDialogHtml({
+            svg: '<svg fill="currentColor"></svg>',
+            dark: true,
+            kind: 'abc',
+            openId: 2,
+            exportConfig: { options: { appearance: 'light', pngScale: 2 }, fileName: 'Cooleys' },
+        });
+        const root = mount(html).querySelector<HTMLElement>('.er-fullscreen')!;
+        const viewport = root.querySelector<HTMLElement>('.er-fullscreen__viewport')!;
+        const stage = root.querySelector<HTMLElement>('.er-fullscreen__stage')!;
+
+        expect(root.dataset.contentKind).toBe('abc');
+        expect(viewport.getAttribute('aria-label')).toBe('Sheet music');
+        expect(stage.style.color).toBe('var(--joplin-color, #dddddd)');
+        expect(stage.style.getPropertyValue('--pele-bg')).toBe('');
+        expect(root.querySelector('.er-fullscreen__export')?.getAttribute('aria-label')).toBe('Export sheet music');
+    });
 });

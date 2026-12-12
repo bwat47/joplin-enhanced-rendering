@@ -9,6 +9,7 @@
  * dialog HTML for the next diagram. Export options arrive as data attributes on the viewer root.
  */
 
+import type { FullscreenContentKind } from '../contentScriptMessages';
 import { parseExportOptions, type ExportAppearance } from '../exportOptions';
 import { logger } from '../logger';
 import { peleThemeColors } from '../peleTheme';
@@ -29,6 +30,7 @@ interface ExportTarget {
     root: HTMLElement;
     standalone: StandaloneSvg;
     fileName: string;
+    alt: string;
     pngScale: number;
 }
 
@@ -52,18 +54,55 @@ function exportColors(appearance: ExportAppearance, stage: HTMLElement): Record<
     return colors;
 }
 
+function isOpaqueCssColor(value: string): boolean {
+    return Boolean(value) && value !== 'transparent' && value !== 'rgba(0, 0, 0, 0)';
+}
+
+function buildAbcStandaloneSvg(
+    svg: SVGSVGElement,
+    appearance: ExportAppearance,
+    stage: HTMLElement,
+    viewport: HTMLElement | null
+): StandaloneSvg {
+    if (appearance !== 'current') {
+        const palette = peleThemeColors(appearance === 'dark');
+        return buildStandaloneSvg(svg, { color: palette['--pele-fg']! }, palette['--pele-bg']);
+    }
+
+    const lightPalette = peleThemeColors(false);
+    const stageColor = getComputedStyle(stage).color.trim();
+    const viewportBg = viewport ? getComputedStyle(viewport).backgroundColor.trim() : '';
+    const color = isOpaqueCssColor(stageColor) ? stageColor : lightPalette['--pele-fg']!;
+    const background = isOpaqueCssColor(viewportBg) ? viewportBg : lightPalette['--pele-bg']!;
+    return buildStandaloneSvg(svg, { color }, background);
+}
+
+function escapeAttribute(value: string): string {
+    return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 function exportTarget(root: HTMLElement): ExportTarget | null {
+    const viewport = root.querySelector<HTMLElement>('.er-fullscreen__viewport');
     const stage = root.querySelector<HTMLElement>('.er-fullscreen__stage');
     const svg = stage?.querySelector<SVGSVGElement>(':scope > svg');
     if (!stage || !svg) {
         return null;
     }
 
+    const kind: FullscreenContentKind = root.dataset.contentKind === 'abc' ? 'abc' : 'mermaid';
     const options = parseExportOptions(root.dataset.exportAppearance, root.dataset.exportPngScale);
+    const standalone =
+        kind === 'abc'
+            ? buildAbcStandaloneSvg(svg, options.appearance, stage, viewport)
+            : buildStandaloneSvg(svg, exportColors(options.appearance, stage));
+    const fallbackFileName = kind === 'abc' ? 'sheet-music' : 'mermaid-diagram';
+    const alt = kind === 'abc' ? svg.getAttribute('aria-label') || 'Sheet music' : 'Mermaid diagram';
+
     return {
         root,
-        standalone: buildStandaloneSvg(svg, exportColors(options.appearance, stage)),
-        fileName: root.dataset.exportFileName || 'mermaid-diagram',
+        standalone,
+        fileName: root.dataset.exportFileName || fallbackFileName,
+        alt,
         pngScale: options.pngScale,
     };
 }
@@ -94,8 +133,8 @@ function download(blob: Blob, fileName: string): void {
     setTimeout(() => URL.revokeObjectURL(url), OBJECT_URL_LIFETIME_MS);
 }
 
-function imageHtml(src: string, { width, height }: StandaloneSvg): string {
-    return `<img src="${src}" width="${Math.round(width)}" height="${Math.round(height)}" alt="Mermaid diagram">`;
+function imageHtml(src: string, { width, height }: StandaloneSvg, alt: string): string {
+    return `<img src="${src}" width="${Math.round(width)}" height="${Math.round(height)}" alt="${escapeAttribute(alt)}">`;
 }
 
 interface RenderedPng {
@@ -145,11 +184,11 @@ async function runExport(target: ExportTarget, action: ExportAction): Promise<vo
             break;
         }
         case 'copy-html-svg':
-            await copyHtml(target, imageHtml(svgDataUrl(standalone.markup), standalone));
+            await copyHtml(target, imageHtml(svgDataUrl(standalone.markup), standalone, target.alt));
             break;
         case 'copy-html-png': {
             const { canvas, reducedScale } = await renderPng(target);
-            await copyHtml(target, imageHtml(canvas.toDataURL('image/png'), standalone), reducedScale);
+            await copyHtml(target, imageHtml(canvas.toDataURL('image/png'), standalone, target.alt), reducedScale);
             break;
         }
     }

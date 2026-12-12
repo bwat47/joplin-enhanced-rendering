@@ -3,10 +3,16 @@ import { EditorView } from '@codemirror/view';
 import { vi, type Mock } from 'vitest';
 
 import type { CodeMirrorControl, ContentScriptContext } from 'api/types';
-import type { OpenMathLinkMessage, OpenMermaidFullscreenMessage } from '../contentScriptMessages';
+import type { OpenFullscreenMessage, OpenMathLinkMessage } from '../contentScriptMessages';
 import createContentScript, { enhancedRenderingExtension } from './enhancedRendering';
 import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
-import { BLOCK_PREVIEW, FULLSCREEN_BUTTON, RENDERED_MATH_BLOCK, RENDERED_MERMAID } from './testing/selectors';
+import {
+    BLOCK_PREVIEW,
+    FULLSCREEN_BUTTON,
+    RENDERED_ABC,
+    RENDERED_MATH_BLOCK,
+    RENDERED_MERMAID,
+} from './testing/selectors';
 
 function createView(doc: string, cursorPos = 0, includeMath = true): EditorView {
     const parent = document.createElement('div');
@@ -68,12 +74,47 @@ describe('enhancedRendering content script', () => {
         button?.click();
 
         expect(context.postMessage).toHaveBeenCalledTimes(1);
-        const message = context.postMessage.mock.calls[0]?.[0] as OpenMermaidFullscreenMessage;
-        expect(message.type).toBe('openMermaidFullscreen');
+        const message = context.postMessage.mock.calls[0]?.[0] as OpenFullscreenMessage;
+        expect(message.type).toBe('openFullscreen');
+        expect(message.kind).toBe('mermaid');
         expect(message.svg).toMatch(/^<svg[^>]* class="pele /);
         expect(message.svg).not.toContain('__joplin_er_pele_id__');
         expect(message.dark).toBe(false);
         // Clicking the button must not reveal the source for editing.
+        expect(view.state.selection.main.head).toBe(DOC.length);
+
+        view.destroy();
+        parent.remove();
+    });
+
+    it('posts the ABC SVG when the full-screen button on an ABC block is clicked', () => {
+        const DOC = "```abc\nX:1\nT: Cooley's\nM: 4/4\nK: G\n|:D2|EB{c}BA|\n```\n\nAfter";
+        const context = createContext();
+        const addExtension = vi.fn();
+        createContentScript(context).plugin({ cm6: {}, addExtension } as unknown as CodeMirrorControl);
+
+        const parent = document.createElement('div');
+        document.body.append(parent);
+        const view = new EditorView({
+            parent,
+            state: EditorState.create({
+                doc: DOC,
+                selection: { anchor: DOC.length },
+                extensions: [createJoplinMarkdownExtension(), addExtension.mock.calls[0]?.[0]],
+            }),
+        });
+
+        const button = view.dom.querySelector<HTMLButtonElement>(`${RENDERED_ABC} ${FULLSCREEN_BUTTON}`);
+        expect(button).not.toBeNull();
+        expect(button?.getAttribute('aria-label')).toBe('Open sheet music full screen');
+        button?.click();
+
+        expect(context.postMessage).toHaveBeenCalledTimes(1);
+        const message = context.postMessage.mock.calls[0]?.[0] as OpenFullscreenMessage;
+        expect(message.type).toBe('openFullscreen');
+        expect(message.kind).toBe('abc');
+        expect(message.svg).toMatch(/^<svg[^>]* fill="currentColor"/);
+        expect(message.dark).toBe(false);
         expect(view.state.selection.main.head).toBe(DOC.length);
 
         view.destroy();

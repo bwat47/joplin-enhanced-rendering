@@ -49,6 +49,19 @@ describe('buildStandaloneSvg', () => {
         const result = buildStandaloneSvg(parseSvg('<svg viewBox="0 0 30 20"></svg>'), {});
         expect(result).toMatchObject({ width: 30, height: 20 });
     });
+
+    it('applies an explicit foreground color and background for non-Pele SVGs', () => {
+        const abcSvg = parseSvg(
+            '<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 200 80" width="200" height="80"><path d="M0 0h10"/></svg>'
+        );
+        const result = buildStandaloneSvg(abcSvg, { color: '#dddddd' }, '#1d2024');
+        const svg = new DOMParser().parseFromString(result.markup, 'image/svg+xml').documentElement;
+
+        expect(result).toMatchObject({ width: 200, height: 80 });
+        expect(svg.getAttribute('style')).toBe('color:#dddddd');
+        expect(svg.firstElementChild?.localName).toBe('rect');
+        expect(svg.firstElementChild?.getAttribute('fill')).toBe('#1d2024');
+    });
 });
 
 describe('svgDataUrl', () => {

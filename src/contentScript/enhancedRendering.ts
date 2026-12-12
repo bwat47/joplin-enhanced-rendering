@@ -3,17 +3,17 @@ import { EditorView } from '@codemirror/view';
 import 'katex/dist/katex.min.css';
 
 import type { CodeMirrorControl, ContentScriptContext, MarkdownEditorContentScriptModule } from 'api/types';
-import type { OpenMathLinkMessage, OpenMermaidFullscreenMessage } from '../contentScriptMessages';
+import type { OpenFullscreenMessage, OpenMathLinkMessage } from '../contentScriptMessages';
 import { logger } from '../logger';
 import { peleThemeVariables } from '../peleTheme';
 import { blockRenderingExtension } from './blockRenderingField';
 import { blockSelectionSnapFilter } from './blockSelectionSnap';
 import { BLOCK_BORDER_WIDTH_PX, BLOCK_HORIZONTAL_PADDING_PX } from './blockStyle';
 import { fragmentNavigationExtension } from './fragmentNavigation';
+import { fullscreenHandler, type FullscreenRequest } from './fullscreenButton';
 import { inlineMathPlugin } from './inlineMathPlugin';
 import { mathLinkHandler } from './mathLinks';
 import { mathMacroExtension } from './mathMacros';
-import { mermaidFullscreenHandler, type MermaidFullscreenRequest } from './mermaidFullscreenButton';
 import { mermaidWidthExtension } from './mermaidWidth';
 import { pointerRevealFreezeExtension } from './pointerRevealFreeze';
 
@@ -67,9 +67,9 @@ const enhancedRenderingTheme = EditorView.baseTheme({
     '.cm-enhanced-rendering-block ::selection': NATIVE_SELECTION_RESET,
     '&.cm-focused .cm-enhanced-rendering-block::selection': NATIVE_SELECTION_RESET,
     '&.cm-focused .cm-enhanced-rendering-block ::selection': NATIVE_SELECTION_RESET,
-    // Anchors the full-screen button. Pele scales diagrams to fit, so Mermaid blocks never scroll
+    // Anchors the full-screen button. Both Mermaid and ABC scale to fit, so they never scroll
     // horizontally and the button can't scroll out of view.
-    '.cm-enhanced-rendering-mermaid': {
+    '.cm-enhanced-rendering-mermaid, .cm-enhanced-rendering-abc': {
         position: 'relative',
     },
     '.cm-enhanced-rendering-fullscreen-button': {
@@ -101,16 +101,20 @@ const enhancedRenderingTheme = EditorView.baseTheme({
         '.cm-enhanced-rendering-fullscreen-button:hover': {
             backgroundColor: 'var(--joplin-background-color-hover3, rgba(128, 128, 128, 0.15))',
         },
-        '.cm-enhanced-rendering-mermaid:hover > .cm-enhanced-rendering-fullscreen-button, .cm-enhanced-rendering-fullscreen-button:focus-visible':
+        '.cm-enhanced-rendering-mermaid:hover > .cm-enhanced-rendering-fullscreen-button, .cm-enhanced-rendering-abc:hover > .cm-enhanced-rendering-fullscreen-button, .cm-enhanced-rendering-fullscreen-button:focus-visible':
             {
                 opacity: '1',
             },
     },
-    '.cm-enhanced-rendering-mermaid > svg.pele': {
+    '.cm-enhanced-rendering-mermaid > svg.pele, .cm-enhanced-rendering-abc > svg': {
         display: 'block',
         margin: '0 auto',
         maxWidth: '100%',
         height: 'auto',
+    },
+    // Match the editor's text color so `currentColor` ABC notation adapts to light and dark themes.
+    '&.cm-editor .cm-enhanced-rendering-abc': {
+        color: 'var(--joplin-color, inherit)',
     },
     '.cm-enhanced-rendering-inline': {
         display: 'inline-block',
@@ -214,11 +218,11 @@ export const enhancedRenderingExtension: Extension = [
 ];
 
 export default (context: ContentScriptContext): MarkdownEditorContentScriptModule => {
-    const openFullscreen = ({ svg, dark }: MermaidFullscreenRequest): void => {
-        const message: OpenMermaidFullscreenMessage = { type: 'openMermaidFullscreen', svg, dark };
+    const openFullscreen = ({ svg, dark, kind }: FullscreenRequest): void => {
+        const message: OpenFullscreenMessage = { type: 'openFullscreen', svg, dark, kind };
         // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Joplin's content script channel, not window.postMessage.
         context.postMessage(message).catch((error: unknown) => {
-            logger.error('Could not open the full-screen diagram dialog.', error);
+            logger.error('Could not open the full-screen dialog.', error);
         });
     };
 
@@ -238,7 +242,7 @@ export default (context: ContentScriptContext): MarkdownEditorContentScriptModul
 
             codeMirrorWrapper.addExtension([
                 enhancedRenderingExtension,
-                mermaidFullscreenHandler.of(openFullscreen),
+                fullscreenHandler.of(openFullscreen),
                 mathLinkHandler.of(openMathLink),
             ]);
         },

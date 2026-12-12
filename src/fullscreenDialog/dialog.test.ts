@@ -54,8 +54,18 @@ describe('fullscreenDialog', () => {
         const { openFullscreenDialog, registerFullscreenDialog } = await import('./dialog');
         await registerFullscreenDialog({ exportEnabled: false });
 
-        const first = openFullscreenDialog({ type: 'openMermaidFullscreen', svg: '<svg>1</svg>', dark: false });
-        const second = openFullscreenDialog({ type: 'openMermaidFullscreen', svg: '<svg>2</svg>', dark: false });
+        const first = openFullscreenDialog({
+            type: 'openFullscreen',
+            svg: '<svg>1</svg>',
+            dark: false,
+            kind: 'mermaid',
+        });
+        const second = openFullscreenDialog({
+            type: 'openFullscreen',
+            svg: '<svg>2</svg>',
+            dark: false,
+            kind: 'mermaid',
+        });
 
         await second;
         expect(dialogs.setHtml).toHaveBeenCalledTimes(1);
@@ -65,7 +75,7 @@ describe('fullscreenDialog', () => {
         await first;
 
         // Once closed, subsequent opens are accepted again.
-        await openFullscreenDialog({ type: 'openMermaidFullscreen', svg: '<svg>3</svg>', dark: true });
+        await openFullscreenDialog({ type: 'openFullscreen', svg: '<svg>3</svg>', dark: true, kind: 'mermaid' });
         expect(dialogs.setHtml).toHaveBeenCalledTimes(2);
         expect(dialogs.open).toHaveBeenCalledTimes(2);
     });
@@ -73,7 +83,7 @@ describe('fullscreenDialog', () => {
     it('leaves out the Export menu when export is disabled', async () => {
         const { openFullscreenDialog, registerFullscreenDialog } = await import('./dialog');
         await registerFullscreenDialog({ exportEnabled: false });
-        await openFullscreenDialog({ type: 'openMermaidFullscreen', svg: '<svg></svg>', dark: false });
+        await openFullscreenDialog({ type: 'openFullscreen', svg: '<svg></svg>', dark: false, kind: 'mermaid' });
 
         expect(dialogs.addScript).not.toHaveBeenCalledWith('dialog-handle', './fullscreenDialog/exportMenu.js');
         expect(panels.onMessage).not.toHaveBeenCalled();
@@ -83,7 +93,7 @@ describe('fullscreenDialog', () => {
     it('passes the export settings and note title to the Export menu', async () => {
         const { openFullscreenDialog, registerFullscreenDialog } = await import('./dialog');
         await registerFullscreenDialog({ exportEnabled: true });
-        await openFullscreenDialog({ type: 'openMermaidFullscreen', svg: '<svg></svg>', dark: false });
+        await openFullscreenDialog({ type: 'openFullscreen', svg: '<svg></svg>', dark: false, kind: 'mermaid' });
 
         expect(dialogs.addScript).toHaveBeenCalledWith('dialog-handle', './fullscreenDialog/exportMenu.js');
         const html = String(dialogs.setHtml.mock.calls[0]?.[1]);
@@ -99,13 +109,25 @@ describe('fullscreenDialog', () => {
 
         const { openFullscreenDialog, registerFullscreenDialog } = await import('./dialog');
         await registerFullscreenDialog({ exportEnabled: true });
-        await openFullscreenDialog({ type: 'openMermaidFullscreen', svg: '<svg></svg>', dark: false });
+        await openFullscreenDialog({ type: 'openFullscreen', svg: '<svg></svg>', dark: false, kind: 'mermaid' });
 
         expect(dialogs.open).toHaveBeenCalledTimes(1);
         const html = String(dialogs.setHtml.mock.calls[0]?.[1]);
         expect(html).toContain('data-export-appearance="light"');
         expect(html).toContain('data-export-png-scale="2"');
         expect(html).toContain('data-export-file-name="mermaid-diagram"');
+    });
+
+    it('uses sheet-music fallback filename and abc content kind for ABC scores', async () => {
+        workspace.selectedNote.mockResolvedValueOnce({ title: '' });
+
+        const { openFullscreenDialog, registerFullscreenDialog } = await import('./dialog');
+        await registerFullscreenDialog({ exportEnabled: true });
+        await openFullscreenDialog({ type: 'openFullscreen', svg: '<svg></svg>', dark: true, kind: 'abc' });
+
+        const html = String(dialogs.setHtml.mock.calls[0]?.[1]);
+        expect(html).toContain('data-content-kind="abc"');
+        expect(html).toContain('data-export-file-name="sheet-music"');
     });
 
     it('copies HTML from the Export menu to the clipboard', async () => {

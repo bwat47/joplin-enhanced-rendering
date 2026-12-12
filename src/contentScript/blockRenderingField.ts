@@ -11,6 +11,7 @@ import {
 } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 
+import { AbcWidget, extractAbcBlock } from './abcRenderer';
 import { getMathMacroScope } from './mathMacros';
 import { EMPTY_MACRO_SCOPE, extractBlockMath, MathWidget, type MathMacroScope } from './mathRenderer';
 import { extractMermaidBlock, MermaidWidget } from './mermaidRenderer';
@@ -18,7 +19,7 @@ import { getMermaidMaxWidth, hasMermaidMaxWidthChanged } from './mermaidWidth';
 import { getRevealSelection, hasRevealSelectionChanged, isReleasingFrozenSelection } from './pointerRevealFreeze';
 import { rangeIntersectsSelection } from './renderUtils';
 
-type BlockKind = 'mermaid' | 'math';
+type BlockKind = 'mermaid' | 'math' | 'abc';
 
 interface BlockEntry {
     readonly kind: BlockKind;
@@ -48,10 +49,14 @@ function createBlockDecoration(block: BlockEntry, mermaidMaxWidth: number | null
     const { kind, source, rendered } = block;
     const editOffset = rendered ? block.editOffset : 0;
     const preview = !rendered;
-    const widget =
-        kind === 'mermaid'
-            ? new MermaidWidget(source, editOffset, mermaidMaxWidth ?? undefined, preview)
-            : new MathWidget(source, true, editOffset, preview, block.macroScope);
+    let widget;
+    if (kind === 'mermaid') {
+        widget = new MermaidWidget(source, editOffset, mermaidMaxWidth ?? undefined, preview);
+    } else if (kind === 'abc') {
+        widget = new AbcWidget(source, editOffset, preview);
+    } else {
+        widget = new MathWidget(source, true, editOffset, preview, block.macroScope);
+    }
 
     return rendered
         ? Decoration.replace({ widget, block: true }).range(block.replaceFrom, block.replaceTo)
@@ -81,9 +86,21 @@ function collectBlocks(state: EditorState): BlockEntry[] {
     syntaxTree(state).iterate({
         enter(node) {
             if (node.name === 'FencedCode') {
-                const block = extractMermaidBlock(state, node);
-                if (block) {
-                    addBlock('mermaid', block.source, block.replaceFrom, block.replaceTo, block.editOffset);
+                const mermaidBlock = extractMermaidBlock(state, node);
+                if (mermaidBlock) {
+                    addBlock(
+                        'mermaid',
+                        mermaidBlock.source,
+                        mermaidBlock.replaceFrom,
+                        mermaidBlock.replaceTo,
+                        mermaidBlock.editOffset
+                    );
+                    return false;
+                }
+
+                const abcBlock = extractAbcBlock(state, node);
+                if (abcBlock) {
+                    addBlock('abc', abcBlock.source, abcBlock.replaceFrom, abcBlock.replaceTo, abcBlock.editOffset);
                 }
                 return false;
             }
