@@ -1,7 +1,7 @@
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
-import { AbcWidget, clearAbcRenderCache } from './abcRenderer';
+import { AbcWidget, clearAbcWidgetCache } from './abcWidget';
 
 const TUNE = "X:1\nT: Cooley's\nM: 4/4\nL: 1/8\nK: G\n|:D2|EB{c}BA B2 EB|";
 
@@ -22,7 +22,7 @@ function mountWidget(widget: AbcWidget): { view: EditorView; dom: HTMLElement; c
 
 describe('AbcWidget', () => {
     beforeEach(() => {
-        clearAbcRenderCache();
+        clearAbcWidgetCache();
     });
 
     it('renders ABC notation to a themed SVG with viewBox and leaves no hidden container behind', () => {
@@ -134,7 +134,7 @@ describe('AbcWidget', () => {
     });
 
     it('estimates the scaled-to-fit height from the natural SVG size and width bucket', () => {
-        clearAbcRenderCache(1);
+        clearAbcWidgetCache(1);
         const natural = new AbcWidget(TUNE, 7);
         expect(natural.estimatedHeight).toBe(-1);
         const { dom, cleanup } = mountWidget(natural);

@@ -2,7 +2,7 @@ import { EditorView } from '@codemirror/view';
 import { render as renderPele } from 'pele';
 import type * as pele from 'pele';
 
-import { clearMermaidRenderCache, MermaidWidget } from './mermaidRenderer';
+import { clearMermaidWidgetCache, MermaidWidget } from './mermaidWidget';
 // Wrap Pele's renderer so tests can count real renders (ESM namespaces cannot be spied on directly).
 vi.mock('pele', async (importOriginal) => {
     const actual = await importOriginal<typeof pele>();
@@ -29,7 +29,7 @@ describe('MermaidWidget', () => {
     }
 
     beforeEach(() => {
-        clearMermaidRenderCache();
+        clearMermaidWidgetCache();
         renderSpy.mockClear();
         view = new EditorView({ parent: document.body });
     });

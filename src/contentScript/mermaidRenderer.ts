@@ -1,40 +1,27 @@
-import { WidgetType, type EditorView } from '@codemirror/view';
 import { PeleError, render as renderPele } from 'pele';
 
 import { logger } from '../logger';
-import { createFullscreenButton } from './fullscreenButton';
-import { HEIGHT_CACHE_SIZE, LruCache } from './lruCache';
+import { LruCache } from './lruCache';
 import { clearMermaidMathCache, renderMermaidMath } from './mermaidMath';
-import { attachEditOnClick, attachPreviewPointerGuard } from './widgetInteraction';
 
-type MermaidRenderResult = { ok: true; svg: string; width: number; height: number } | { ok: false; error: string };
+export type MermaidRenderResult =
+    | { ok: true; svg: string; width: number; height: number }
+    | { ok: false; error: string };
 
 const MERMAID_CACHE_SENTINEL = '__joplin_er_pele_id__';
-// The full-screen dialog shows one diagram in its own document, so a fixed ID prefix is unique there.
-const FULLSCREEN_ID_PREFIX = 'er-fs-';
-const MERMAID_WIDGET_PADDING_PX = 16;
-
 let mermaidCache = new LruCache<string, MermaidRenderResult>();
-// Last rendered widget height per source at any width, used to estimate off-screen diagrams
-// whose render at the current width has not happened yet.
-const lastKnownHeights = new LruCache<string, number>(HEIGHT_CACHE_SIZE);
-
-let widgetInstanceCounter = 0;
-
 /**
  * Clears the cached Pele render outputs (useful in tests).
  *
  * @param renderCacheSize Capacity of the fresh render cache; omit for the default. Tests pass a
  * small value to overflow the cache without building hundreds of diagrams.
  */
-// fallow-ignore-next-line test-only-export -- tests reset the module-level Pele render, height, and math label caches between cases
 export function clearMermaidRenderCache(renderCacheSize?: number): void {
     mermaidCache = new LruCache(renderCacheSize);
-    lastKnownHeights.clear();
     clearMermaidMathCache();
 }
 
-function normalizeMaxWidth(maxWidth: number | undefined): number | undefined {
+export function normalizeMaxWidth(maxWidth: number | undefined): number | undefined {
     return maxWidth !== undefined && Number.isFinite(maxWidth) && maxWidth > 0 ? Math.floor(maxWidth) : undefined;
 }
 
@@ -42,27 +29,11 @@ function mermaidCacheKey(source: string, normalizedMaxWidth: number | undefined)
     return normalizedMaxWidth === undefined ? source : `${normalizedMaxWidth}:${source}`;
 }
 
-function widgetHeight(result: MermaidRenderResult): number {
-    return result.ok ? Math.ceil(result.height) + MERMAID_WIDGET_PADDING_PX : -1;
-}
-
-function renderResultsEqual(previous: MermaidRenderResult | null, next: MermaidRenderResult): boolean {
-    if (!previous) {
-        return false;
-    }
-
-    if (previous.ok && next.ok) {
-        return previous.svg === next.svg;
-    }
-
-    return !previous.ok && !next.ok && previous.error === next.error;
-}
-
 /**
  * Renders Mermaid source to SVG synchronously via Pele, caching results by source text
  * and optional adaptive `maxWidth` constraint.
  */
-function renderMermaid(source: string, maxWidth?: number): MermaidRenderResult {
+export function renderMermaid(source: string, maxWidth?: number): MermaidRenderResult {
     const normalizedMaxWidth = normalizeMaxWidth(maxWidth);
     const cacheKey = mermaidCacheKey(source, normalizedMaxWidth);
     const cached = mermaidCache.get(cacheKey);
@@ -98,119 +69,12 @@ function renderMermaid(source: string, maxWidth?: number): MermaidRenderResult {
     return result;
 }
 
-/**
- * Renders `source` at its natural size for the full-screen dialog, without the editor's adaptive
- * `maxWidth`. Returns `null` for invalid diagrams.
- */
-function renderFullscreenSvg(source: string): string | null {
-    const result = renderMermaid(source);
-    return result.ok ? result.svg.split(MERMAID_CACHE_SENTINEL).join(FULLSCREEN_ID_PREFIX) : null;
+/** Reads a cached diagram for height estimation without rendering or changing LRU order. */
+export function peekMermaidRender(source: string, maxWidth?: number): MermaidRenderResult | undefined {
+    return mermaidCache.peek(mermaidCacheKey(source, normalizeMaxWidth(maxWidth)));
 }
 
-/**
- * Block widget for a Mermaid diagram. Rendering is deferred until CodeMirror mounts the widget
- * (`toDOM`/`updateDOM`), so width-bucket changes only re-render diagrams in or near the viewport.
- */
-export class MermaidWidget extends WidgetType {
-    private readonly maxWidth: number | undefined;
-
-    private renderedResult: MermaidRenderResult | null = null;
-
-    /**
-     * @param preview Renders a read-only live preview shown below revealed source instead of a
-     *   click-to-edit replacement for it.
-     */
-    public constructor(
-        private readonly source: string,
-        public readonly editOffset: number,
-        maxWidth?: number,
-        private readonly preview = false
-    ) {
-        super();
-        this.maxWidth = normalizeMaxWidth(maxWidth);
-    }
-
-    private get result(): MermaidRenderResult {
-        if (!this.renderedResult) {
-            this.renderedResult = renderMermaid(this.source, this.maxWidth);
-            if (this.renderedResult.ok) {
-                lastKnownHeights.set(this.source, widgetHeight(this.renderedResult));
-            }
-        }
-        return this.renderedResult;
-    }
-
-    /** Equality is identity-based so CodeMirror's document-wide decoration diff never forces a render. */
-    public override eq(other: WidgetType): boolean {
-        return (
-            other instanceof MermaidWidget &&
-            other.source === this.source &&
-            other.editOffset === this.editOffset &&
-            other.maxWidth === this.maxWidth &&
-            other.preview === this.preview
-        );
-    }
-
-    /**
-     * Updates a mounted diagram in place after a width-bucket change. Keeps the existing DOM when the
-     * re-rendered SVG is identical, and declines (forcing `toDOM`) when the source or click target differs.
-     */
-    public override updateDOM(dom: HTMLElement, view: EditorView, from: MermaidWidget): boolean {
-        if (from.source !== this.source || from.editOffset !== this.editOffset || from.preview !== this.preview) {
-            return false;
-        }
-
-        if (renderResultsEqual(from.renderedResult, this.result)) {
-            return true;
-        }
-
-        dom.replaceChildren();
-        delete dom.dataset.renderError;
-        this.fillContainer(dom, view);
-        return true;
-    }
-
-    public override get estimatedHeight(): number {
-        const result = this.renderedResult ?? mermaidCache.peek(mermaidCacheKey(this.source, this.maxWidth));
-        return result ? widgetHeight(result) : (lastKnownHeights.peek(this.source) ?? -1);
-    }
-
-    public override toDOM(view: EditorView): HTMLElement {
-        const container = view.dom.ownerDocument.createElement('div');
-        container.className = 'cm-enhanced-rendering-block cm-enhanced-rendering-mermaid';
-        container.setAttribute('role', 'region');
-        this.fillContainer(container, view);
-        if (this.preview) {
-            container.classList.add('cm-enhanced-rendering-preview');
-            container.setAttribute('aria-label', 'Mermaid diagram preview');
-            attachPreviewPointerGuard(container);
-        } else {
-            container.setAttribute('aria-label', 'Rendered Mermaid diagram');
-            attachEditOnClick(container, view, this.editOffset);
-        }
-        return container;
-    }
-
-    public override ignoreEvent(): boolean {
-        return true;
-    }
-
-    private fillContainer(container: HTMLElement, view: EditorView): void {
-        const result = this.result;
-        if (result.ok) {
-            const uniquePrefix = `er-m${++widgetInstanceCounter}-`;
-            container.innerHTML = result.svg.split(MERMAID_CACHE_SENTINEL).join(uniquePrefix);
-            const button = createFullscreenButton(view, () => renderFullscreenSvg(this.source), 'mermaid');
-            if (button) {
-                container.appendChild(button);
-            }
-            return;
-        }
-
-        container.dataset.renderError = 'true';
-        const errorBox = view.dom.ownerDocument.createElement('div');
-        errorBox.className = 'cm-enhanced-rendering-error';
-        errorBox.textContent = `Mermaid syntax error: ${result.error}`;
-        container.appendChild(errorBox);
-    }
+/** Gives each mounted copy of a cached diagram its own SVG IDs. */
+export function withIdPrefix(svg: string, prefix: string): string {
+    return svg.split(MERMAID_CACHE_SENTINEL).join(prefix);
 }

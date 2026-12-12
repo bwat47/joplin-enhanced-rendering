@@ -14,11 +14,11 @@ import { drawSelection, EditorView, rectangularSelection } from '@codemirror/vie
 import { afterEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
-import { clearAbcRenderCache } from './abcRenderer';
+import { clearAbcWidgetCache } from './abcWidget';
 import { resetLastKnownBlockWidth } from './blockWidth';
 import { enhancedRenderingExtension } from './enhancedRendering';
 import { fullscreenHandler, type FullscreenRequest } from './fullscreenButton';
-import { clearMermaidRenderCache, MermaidWidget } from './mermaidRenderer';
+import { clearMermaidWidgetCache, MermaidWidget } from './mermaidWidget';
 import { resizeAndWaitForBlockWidth } from './testing/blockResize';
 import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
 import {
@@ -89,8 +89,8 @@ describe('enhancedRenderingExtension (browser)', () => {
             view.dom.parentElement?.remove();
         }
         views = [];
-        clearAbcRenderCache();
-        clearMermaidRenderCache();
+        clearAbcWidgetCache();
+        clearMermaidWidgetCache();
         resetLastKnownBlockWidth();
     });
 

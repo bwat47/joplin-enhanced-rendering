@@ -5,11 +5,11 @@ import { renderToString } from 'katex';
 import type * as Katex from 'katex';
 import { vi } from 'vitest';
 
-import * as abcRenderer from './abcRenderer';
+import { AbcWidget, clearAbcWidgetCache } from './abcWidget';
 import { blockRenderingExtension } from './blockRenderingField';
 import { getBlockMaxWidth, blockWidthExtension, resetLastKnownBlockWidth, setBlockMaxWidthEffect } from './blockWidth';
 import { clearMathWidgetCache } from './mathWidget';
-import * as mermaidRenderer from './mermaidRenderer';
+import { MermaidWidget, clearMermaidWidgetCache } from './mermaidWidget';
 import { pointerRevealFreezeExtension } from './pointerRevealFreeze';
 import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
 
@@ -124,7 +124,7 @@ describe('blockRenderingField decoration rebuilds', () => {
     ].join('\n\n');
 
     beforeEach(() => {
-        mermaidRenderer.clearMermaidRenderCache();
+        clearMermaidWidgetCache();
         clearMathWidgetCache();
     });
 
@@ -191,7 +191,7 @@ describe('blockRenderingField decoration rebuilds', () => {
     it('renders the edited source once the cursor leaves a block edited in place', () => {
         const doc = 'Intro\n\n```mermaid\nflowchart LR\n  Alpha --> Beta\n```\n\nOutro';
         let state = createState(doc, 0);
-        const { editOffset } = blockWidgets(state)[0] as mermaidRenderer.MermaidWidget;
+        const { editOffset } = blockWidgets(state)[0] as MermaidWidget;
 
         const alphaPos = doc.indexOf('Alpha');
         state = state.update({ selection: { anchor: alphaPos } }).state;
@@ -202,18 +202,16 @@ describe('blockRenderingField decoration rebuilds', () => {
         expect(countBlockDecorations(state)).toBe(0);
 
         state = state.update({ selection: { anchor: 0 } }).state;
-        expectEqWidgets(blockWidgets(state), [
-            new mermaidRenderer.MermaidWidget('flowchart LR\n  Gamma --> Beta', editOffset),
-        ]);
+        expectEqWidgets(blockWidgets(state), [new MermaidWidget('flowchart LR\n  Gamma --> Beta', editOffset)]);
     });
 
     it('builds Mermaid decorations without rendering until a view mounts them', () => {
         const state = createState(buildMermaidDoc(3), 0);
-        const widgets: mermaidRenderer.MermaidWidget[] = [];
+        const widgets: MermaidWidget[] = [];
         for (const source of state.facet(EditorView.decorations)) {
             if (typeof source !== 'function') {
                 for (const iter = source.iter(); iter.value; iter.next()) {
-                    widgets.push((iter.value.spec as { widget: mermaidRenderer.MermaidWidget }).widget);
+                    widgets.push((iter.value.spec as { widget: MermaidWidget }).widget);
                 }
             }
         }
@@ -259,7 +257,7 @@ describe('blockRenderingField live previews', () => {
 
     beforeEach(() => {
         resetLastKnownBlockWidth();
-        mermaidRenderer.clearMermaidRenderCache();
+        clearMermaidWidgetCache();
         clearMathWidgetCache();
     });
 
@@ -271,9 +269,7 @@ describe('blockRenderingField live previews', () => {
         for (const preview of previews) {
             expect(preview.value.spec).toMatchObject({ block: true, side: 1 });
         }
-        expect(
-            widgetOf(previews[0]!.value).eq(new mermaidRenderer.MermaidWidget(mermaidSource, 0, undefined, true))
-        ).toBe(true);
+        expect(widgetOf(previews[0]!.value).eq(new MermaidWidget(mermaidSource, 0, undefined, true))).toBe(true);
         expect(countBlockDecorations(state)).toBe(0);
 
         const left = state.update({ selection: { anchor: 0 } }).state;
@@ -296,7 +292,7 @@ describe('blockRenderingField live previews', () => {
         state = setWidth(state, 512);
 
         const [preview] = collectPreviewDecorations(state);
-        expect(widgetOf(preview!.value).eq(new mermaidRenderer.MermaidWidget(mermaidSource, 0, 512, true))).toBe(true);
+        expect(widgetOf(preview!.value).eq(new MermaidWidget(mermaidSource, 0, 512, true))).toBe(true);
     });
 });
 
@@ -307,7 +303,7 @@ describe('blockRenderingField Mermaid width changes', () => {
 
     beforeEach(() => {
         resetLastKnownBlockWidth();
-        mermaidRenderer.clearMermaidRenderCache();
+        clearMermaidWidgetCache();
         clearMathWidgetCache();
     });
 
@@ -318,10 +314,7 @@ describe('blockRenderingField Mermaid width changes', () => {
         const after = setWidth(before, 512);
 
         expect(getBlockMaxWidth(after)).toBe(512);
-        expectEqWidgets(blockWidgets(after), [
-            new mermaidRenderer.MermaidWidget(mermaidSource, editOffset, 512),
-            beforeMath!,
-        ]);
+        expectEqWidgets(blockWidgets(after), [new MermaidWidget(mermaidSource, editOffset, 512), beforeMath!]);
     });
 
     it('keeps a revealed Mermaid block revealed across a width change and renders it at the new width on leave', () => {
@@ -332,9 +325,7 @@ describe('blockRenderingField Mermaid width changes', () => {
         expect(countBlockDecorations(state)).toBe(1);
 
         state = state.update({ selection: { anchor: 0 } }).state;
-        expect(blockWidgets(state)[0]!.eq(new mermaidRenderer.MermaidWidget(mermaidSource, editOffset, 512))).toBe(
-            true
-        );
+        expect(blockWidgets(state)[0]!.eq(new MermaidWidget(mermaidSource, editOffset, 512))).toBe(true);
     });
 
     it('applies a width change combined with a document edit in one transaction', () => {
@@ -346,9 +337,7 @@ describe('blockRenderingField Mermaid width changes', () => {
         }).state;
 
         expect(countBlockDecorations(state)).toBe(2);
-        expect(blockWidgets(state)[0]!.eq(new mermaidRenderer.MermaidWidget(mermaidSource, editOffset, 512))).toBe(
-            true
-        );
+        expect(blockWidgets(state)[0]!.eq(new MermaidWidget(mermaidSource, editOffset, 512))).toBe(true);
     });
 });
 
@@ -359,15 +348,15 @@ describe('blockRenderingField ABC width changes', () => {
 
     beforeEach(() => {
         resetLastKnownBlockWidth();
-        abcRenderer.clearAbcRenderCache();
+        clearAbcWidgetCache();
     });
 
     it('recreates ABC widgets with the new width bucket so off-screen height estimates follow it', () => {
         const before = setWidth(createWidthAwareState(doc), 640);
-        expectEqWidgets(blockWidgets(before), [new abcRenderer.AbcWidget(abcSource, editOffset, 640)]);
+        expectEqWidgets(blockWidgets(before), [new AbcWidget(abcSource, editOffset, 640)]);
 
         const after = setWidth(before, 512);
-        expectEqWidgets(blockWidgets(after), [new abcRenderer.AbcWidget(abcSource, editOffset, 512)]);
+        expectEqWidgets(blockWidgets(after), [new AbcWidget(abcSource, editOffset, 512)]);
         expect(blockWidgets(after)[0]!.eq(blockWidgets(before)[0]!)).toBe(false);
     });
 });

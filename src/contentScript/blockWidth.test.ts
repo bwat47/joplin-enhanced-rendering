@@ -7,7 +7,7 @@ import { vi } from 'vitest';
 import { blockRenderingExtension } from './blockRenderingField';
 import { getBlockMaxWidth, blockWidthExtension, quantizeBlockWidth, resetLastKnownBlockWidth } from './blockWidth';
 import { clearMathWidgetCache } from './mathWidget';
-import * as mermaidRenderer from './mermaidRenderer';
+import * as mermaidWidget from './mermaidWidget';
 import { pointerRevealFreezeExtension } from './pointerRevealFreeze';
 import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
 
@@ -132,7 +132,7 @@ describe('blockWidthExtension', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         resetLastKnownBlockWidth();
-        mermaidRenderer.clearMermaidRenderCache();
+        mermaidWidget.clearMermaidWidgetCache();
         clearMathWidgetCache();
         MockResizeObserver.instances = [];
         rafCallbacks = [];
@@ -161,7 +161,7 @@ describe('blockWidthExtension', () => {
     it('applies the initial measured width immediately and seeds subsequent editors without re-rendering', async () => {
         const doc =
             'Intro\n\n```mermaid\nflowchart LR\n  A[Start Process] --> B[Validate Input] --> C[Transform Data] --> D[Finish]\n```\n\n$$\nx^2 + y^2\n$$';
-        const widgetSpy = vi.spyOn(mermaidRenderer, 'MermaidWidget');
+        const widgetSpy = vi.spyOn(mermaidWidget, 'MermaidWidget');
         const mathSpy = vi.mocked(renderToString);
         mathSpy.mockClear();
 
@@ -208,7 +208,7 @@ describe('blockWidthExtension', () => {
         const contentObserver = MockResizeObserver.instances.find((observer) => observer.observed.has(view.contentDOM));
         expect(contentObserver).toBeDefined();
 
-        const widgetSpy = vi.spyOn(mermaidRenderer, 'MermaidWidget');
+        const widgetSpy = vi.spyOn(mermaidWidget, 'MermaidWidget');
 
         // Drag through 500px (448) -> 380px (320) within the debounce window.
         setElementClientWidth(view.contentDOM, 500);
@@ -259,7 +259,7 @@ describe('blockWidthExtension', () => {
         expect(getBlockMaxWidth(view.state)).toBe(640);
 
         const contentObserver = MockResizeObserver.instances.find((observer) => observer.observed.has(view.contentDOM));
-        const widgetSpy = vi.spyOn(mermaidRenderer, 'MermaidWidget');
+        const widgetSpy = vi.spyOn(mermaidWidget, 'MermaidWidget');
 
         // The vertical scrollbar disappears, widening the pane by 17px (703 -> 720 inner): not enough to grow.
         setElementClientWidth(view.contentDOM, 738);

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetLastKnownBlockWidth } from './blockWidth';
 import { enhancedRenderingExtension } from './enhancedRendering';
 import { clearMathWidgetCache, MathWidget } from './mathWidget';
-import { clearMermaidRenderCache, MermaidWidget } from './mermaidRenderer';
+import { clearMermaidWidgetCache, MermaidWidget } from './mermaidWidget';
 import { resizeAndWaitForBlockWidth } from './testing/blockResize';
 import { createJoplinMarkdownExtension } from './testing/joplinMarkdownMath';
 import { RENDERED_MERMAID } from './testing/selectors';
@@ -154,7 +154,7 @@ describe('block rendering work (browser)', () => {
     };
 
     beforeEach(() => {
-        clearMermaidRenderCache();
+        clearMermaidWidgetCache();
         clearMathWidgetCache();
         resetLastKnownBlockWidth();
         counter = createRenderCounter();
@@ -277,7 +277,7 @@ describe('block rendering work (browser)', () => {
     it('renders each diagram at most once when rescrolling a note larger than the render cache', async () => {
         // A small cache keeps the note short; `beforeEach` restores the default capacity.
         const renderCacheSize = 20;
-        clearMermaidRenderCache(renderCacheSize);
+        clearMermaidWidgetCache(renderCacheSize);
         const blocks = Array.from({ length: renderCacheSize + 5 }, (_, i) => mermaidBlock(`n${i}`));
         const doc = buildDoc(blocks);
         const view = track(createScrollingView(doc));
