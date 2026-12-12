@@ -53,7 +53,7 @@ function createBlockDecoration(block: BlockEntry, mermaidMaxWidth: number | null
     if (kind === 'mermaid') {
         widget = new MermaidWidget(source, editOffset, mermaidMaxWidth ?? undefined, preview);
     } else if (kind === 'abc') {
-        widget = new AbcWidget(source, editOffset, preview);
+        widget = new AbcWidget(source, editOffset, mermaidMaxWidth ?? undefined, preview);
     } else {
         widget = new MathWidget(source, true, editOffset, preview, block.macroScope);
     }

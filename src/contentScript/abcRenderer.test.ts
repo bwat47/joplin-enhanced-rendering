@@ -89,7 +89,7 @@ describe('AbcWidget', () => {
     });
 
     it('marks live previews with the preview class and aria-label', () => {
-        const { dom, cleanup } = mountWidget(new AbcWidget(TUNE, 0, true));
+        const { dom, cleanup } = mountWidget(new AbcWidget(TUNE, 0, undefined, true));
         try {
             expect(dom.classList.contains('cm-enhanced-rendering-preview')).toBe(true);
             expect(dom.getAttribute('aria-label')).toBe('ABC sheet music preview');
@@ -98,11 +98,51 @@ describe('AbcWidget', () => {
         }
     });
 
-    it('compares widgets by source, editOffset, and preview flag', () => {
-        const base = new AbcWidget(TUNE, 7, false);
-        expect(base.eq(new AbcWidget(TUNE, 7, false))).toBe(true);
-        expect(base.eq(new AbcWidget(TUNE, 8, false))).toBe(false);
-        expect(base.eq(new AbcWidget(TUNE, 7, true))).toBe(false);
-        expect(base.eq(new AbcWidget('X:1\nK:C\nCDEF|', 7, false))).toBe(false);
+    it('compares widgets by source, editOffset, maxWidth, and preview flag', () => {
+        const base = new AbcWidget(TUNE, 7, 640, false);
+        expect(base.eq(new AbcWidget(TUNE, 7, 640, false))).toBe(true);
+        expect(base.eq(new AbcWidget(TUNE, 8, 640, false))).toBe(false);
+        expect(base.eq(new AbcWidget(TUNE, 7, 320, false))).toBe(false);
+        expect(base.eq(new AbcWidget(TUNE, 7, 640, true))).toBe(false);
+        expect(base.eq(new AbcWidget('X:1\nK:C\nCDEF|', 7, 640, false))).toBe(false);
+    });
+
+    it('estimates the scaled-to-fit height from the natural SVG size and width bucket', () => {
+        clearAbcRenderCache(1);
+        const natural = new AbcWidget(TUNE, 7);
+        expect(natural.estimatedHeight).toBe(-1);
+        const { dom, cleanup } = mountWidget(natural);
+        try {
+            const svg = dom.querySelector('svg')!;
+            const width = Number(svg.getAttribute('width'));
+            const height = Number(svg.getAttribute('height'));
+            expect(natural.estimatedHeight).toBe(Math.ceil(height) + 16);
+
+            // Narrower than the score: CSS scales it down proportionally.
+            const half = Math.floor(width / 2);
+            expect(new AbcWidget(TUNE, 7, half).estimatedHeight).toBe(Math.ceil((height * half) / width) + 16);
+            // Wider than the score: never scaled up.
+            expect(new AbcWidget(TUNE, 7, width * 2).estimatedHeight).toBe(Math.ceil(height) + 16);
+
+            // After the render cache evicts the tune, the last known size still drives estimates.
+            mountWidget(new AbcWidget('X:1\nK:C\nCDEF|', 0)).cleanup();
+            expect(new AbcWidget(TUNE, 7, half).estimatedHeight).toBe(Math.ceil((height * half) / width) + 16);
+        } finally {
+            cleanup();
+        }
+    });
+
+    it('keeps mounted DOM after a width change and declines when the click target differs', () => {
+        const wide = new AbcWidget(TUNE, 7, 640);
+        const { view, dom, cleanup } = mountWidget(wide);
+        try {
+            const svg = dom.querySelector('svg');
+            expect(new AbcWidget(TUNE, 7, 320).updateDOM(dom, view, wide)).toBe(true);
+            expect(dom.querySelector('svg')).toBe(svg);
+            expect(new AbcWidget(TUNE, 8, 320).updateDOM(dom, view, wide)).toBe(false);
+            expect(new AbcWidget(TUNE, 7, 320, true).updateDOM(dom, view, wide)).toBe(false);
+        } finally {
+            cleanup();
+        }
     });
 });

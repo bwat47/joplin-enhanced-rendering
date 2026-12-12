@@ -5,6 +5,7 @@ import { renderToString } from 'katex';
 import type * as Katex from 'katex';
 import { vi } from 'vitest';
 
+import * as abcRenderer from './abcRenderer';
 import { blockRenderingExtension } from './blockRenderingField';
 import * as mathRenderer from './mathRenderer';
 import * as mermaidRenderer from './mermaidRenderer';
@@ -353,5 +354,25 @@ describe('blockRenderingField Mermaid width changes', () => {
         expect(blockWidgets(state)[0]!.eq(new mermaidRenderer.MermaidWidget(mermaidSource, editOffset, 512))).toBe(
             true
         );
+    });
+});
+
+describe('blockRenderingField ABC width changes', () => {
+    const abcSource = 'X:1\nK:C\nCDEF|';
+    const doc = `Intro\n\n\`\`\`abc\n${abcSource}\n\`\`\`\n\nOutro`;
+    const editOffset = doc.indexOf('X:1') - doc.indexOf('```');
+
+    beforeEach(() => {
+        resetLastKnownMermaidWidth();
+        abcRenderer.clearAbcRenderCache();
+    });
+
+    it('recreates ABC widgets with the new width bucket so off-screen height estimates follow it', () => {
+        const before = setWidth(createWidthAwareState(doc), 640);
+        expectEqWidgets(blockWidgets(before), [new abcRenderer.AbcWidget(abcSource, editOffset, 640)]);
+
+        const after = setWidth(before, 512);
+        expectEqWidgets(blockWidgets(after), [new abcRenderer.AbcWidget(abcSource, editOffset, 512)]);
+        expect(blockWidgets(after)[0]!.eq(blockWidgets(before)[0]!)).toBe(false);
     });
 });

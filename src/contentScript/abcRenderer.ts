@@ -8,6 +8,8 @@ import { attachEditOnClick, attachPreviewPointerGuard, HEIGHT_CACHE_SIZE, LruCac
 
 type AbcRenderResult = { ok: true; svg: string; width: number; height: number } | { ok: false; error: string };
 
+type AbcSize = { width: number; height: number };
+
 type ParsedAbcContent = { ok: true; markup: string; options: AbcVisualParams } | { ok: false; error: string };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -20,7 +22,9 @@ const OPTIONS_SEPARATOR_PATTERN = /\n---\n/g;
 const SCALE_TRANSFORM_PATTERN = /^scale\(([^,)]+)(?:,([^)]+))?\)$/;
 
 let abcCache = new LruCache<string, AbcRenderResult>();
-const lastKnownHeights = new LruCache<string, number>(HEIGHT_CACHE_SIZE);
+// Natural SVG size per source, kept after the render cache evicts an entry so off-screen tunes
+// can still be estimated at the current width.
+const lastKnownSizes = new LruCache<string, AbcSize>(HEIGHT_CACHE_SIZE);
 
 /**
  * Clears the cached abcjs render outputs (useful in tests).
@@ -30,7 +34,7 @@ const lastKnownHeights = new LruCache<string, number>(HEIGHT_CACHE_SIZE);
 // fallow-ignore-next-line test-only-export -- tests reset the module-level abcjs render and height caches between cases
 export function clearAbcRenderCache(renderCacheSize?: number): void {
     abcCache = new LruCache(renderCacheSize);
-    lastKnownHeights.clear();
+    lastKnownSizes.clear();
 }
 
 function parseAbcOptions(rawOptions: string): { ok: true; options: AbcVisualParams } | { ok: false; error: string } {
@@ -118,8 +122,14 @@ function normalizeAbcSvg(svg: SVGSVGElement): { width: number; height: number } 
     return { width, height };
 }
 
-function widgetHeight(result: AbcRenderResult): number {
-    return result.ok ? Math.ceil(result.height) + ABC_WIDGET_PADDING_PX : -1;
+/**
+ * Estimates the widget height for a score of natural `size` shown at most `maxWidth` wide. The SVG
+ * is scaled down to fit by CSS (`max-width: 100%; height: auto`) but never scaled up, e.g. a
+ * 800×200 score in a 400px bucket is estimated at `100 + padding`.
+ */
+function widgetHeight({ width, height }: AbcSize, maxWidth: number | undefined): number {
+    const scale = maxWidth !== undefined && width > 0 ? Math.min(1, maxWidth / width) : 1;
+    return Math.ceil(height * scale) + ABC_WIDGET_PADDING_PX;
 }
 
 /**
@@ -189,45 +199,73 @@ function renderAbcSource(source: string, doc: Document): AbcRenderResult {
 /**
  * Block widget for ABC music notation. Rendering is deferred until CodeMirror mounts the widget
  * (`toDOM`), so off-screen tunes never run `abcjs`.
+ *
+ * The SVG does not depend on the editor width, but `maxWidth` (the active block width bucket) is
+ * part of equality so width changes refresh CodeMirror's height estimates for off-screen tunes.
  */
 export class AbcWidget extends WidgetType {
     private renderedResult: AbcRenderResult | null = null;
 
+    private readonly maxWidth: number | undefined;
+
     /**
+     * @param maxWidth Available width for the SVG, used only to estimate the scaled-to-fit height.
      * @param preview Renders a read-only live preview shown below revealed source instead of a
      *   click-to-edit replacement for it.
      */
     public constructor(
         private readonly source: string,
         public readonly editOffset: number,
+        maxWidth?: number,
         private readonly preview = false
     ) {
         super();
+        this.maxWidth = maxWidth !== undefined && Number.isFinite(maxWidth) && maxWidth > 0 ? maxWidth : undefined;
     }
 
     private render(doc: Document): AbcRenderResult {
         if (!this.renderedResult) {
             this.renderedResult = renderAbcSource(this.source, doc);
             if (this.renderedResult.ok) {
-                lastKnownHeights.set(this.source, widgetHeight(this.renderedResult));
+                const { width, height } = this.renderedResult;
+                lastKnownSizes.set(this.source, { width, height });
             }
         }
         return this.renderedResult;
     }
 
-    /** Equality is identity-based so CodeMirror's document-wide decoration diff never forces a render. */
+    /** Compares inputs only, so CodeMirror's document-wide decoration diff never forces a render. */
     public override eq(other: WidgetType): boolean {
         return (
             other instanceof AbcWidget &&
             other.source === this.source &&
             other.editOffset === this.editOffset &&
+            other.maxWidth === this.maxWidth &&
             other.preview === this.preview
         );
     }
 
+    /**
+     * Keeps the mounted DOM after a width-bucket change, since the SVG is width-independent. Declines
+     * (forcing `toDOM`) when the source or click target differs.
+     */
+    public override updateDOM(_dom: HTMLElement, _view: EditorView, from: AbcWidget): boolean {
+        if (from.source !== this.source || from.editOffset !== this.editOffset || from.preview !== this.preview) {
+            return false;
+        }
+
+        this.renderedResult = from.renderedResult;
+        return true;
+    }
+
     public override get estimatedHeight(): number {
         const result = this.renderedResult ?? abcCache.peek(this.source);
-        return result ? widgetHeight(result) : (lastKnownHeights.peek(this.source) ?? -1);
+        if (result && !result.ok) {
+            return -1;
+        }
+
+        const size = result ?? lastKnownSizes.peek(this.source);
+        return size ? widgetHeight(size, this.maxWidth) : -1;
     }
 
     public override toDOM(view: EditorView): HTMLElement {
