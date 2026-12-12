@@ -3,7 +3,7 @@
 
 # Enhanced Rendering
 
-Renders Mermaid diagrams, inline/block math, and ABC Music Notation directly in Joplin's Markdown editor.
+Renders Mermaid diagrams, ABC Music, and KaTeX math directly in Joplin's Markdown editor
 
 ![example screenshot](https://github.com/bwat47/joplin-enhanced-rendering/blob/main/images/example.png)
 
