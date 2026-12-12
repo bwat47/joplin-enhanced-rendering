@@ -5,10 +5,10 @@ import type { SyntaxNodeRef } from '@lezer/common';
 
 import { logger } from '../../logger';
 import { getHeadingTitle, isHeadingNode, slugifyHeading } from './headingSlug';
-import { extractMath, isMathNode } from './mathExtraction';
+import { extractMath, isMathNode, type MathExpression } from './mathExtraction';
 import { mathFragmentNavigator } from './mathLinks';
 import { getMathMacroScope, type MathMacroScope } from './mathMacros';
-import { mathHasHtmlId } from './mathRenderer';
+import { renderMath } from './mathRenderer';
 
 /** How long to wait for the parser to reach the end of a long note before using the partial tree. */
 const PARSE_TIMEOUT_MS = 100;
@@ -33,6 +33,16 @@ function mayDefineHtmlId(tex: string, scope: MathMacroScope): boolean {
     return (
         tex.includes(HTML_ID_COMMAND) || scope.definitions.some((definition) => definition.includes(HTML_ID_COMMAND))
     );
+}
+
+/**
+ * Whether `expr`, rendered with `scope`'s macros, contains an element with the given `id` (from
+ * `\htmlId`, possibly via a macro). Reuses the render cache, so it is cheap for math that has
+ * already been shown. `id` must be fragment-safe (letters, digits, and `-`), so it needs no escaping.
+ */
+function mathHasHtmlId(expr: MathExpression, scope: MathMacroScope, id: string): boolean {
+    const result = renderMath(expr.tex, expr.displayMode, scope);
+    return result.ok && result.html.includes(` id="${id}"`);
 }
 
 /** Returns where `node` should scroll to if it is math whose rendered output has the `id`. */

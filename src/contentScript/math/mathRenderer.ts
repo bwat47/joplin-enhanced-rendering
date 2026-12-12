@@ -3,7 +3,6 @@ import { ParseError, renderToString, type KatexOptions, type TrustContext } from
 import { logger } from '../../logger';
 import { isSafeMathLinkUrl } from '../../mathLinkUrl';
 import { LruCache } from '../shared/lruCache';
-import type { MathExpression } from './mathExtraction';
 import type { MathMacroScope } from './mathMacros';
 
 export type MathRenderResult = { ok: true; html: string } | { ok: false; error: string };
@@ -120,14 +119,4 @@ export function renderMath(tex: string, displayMode: boolean, scope: MathMacroSc
 
     mathCache.set(cacheKey, result);
     return result;
-}
-
-/**
- * Whether `expr`, rendered with `scope`'s macros, contains an element with the given `id` (from
- * `\htmlId`, possibly via a macro). Reuses the render cache, so it is cheap for math that has
- * already been shown. `id` must be fragment-safe (letters, digits, and `-`), so it needs no escaping.
- */
-export function mathHasHtmlId(expr: MathExpression, scope: MathMacroScope, id: string): boolean {
-    const result = renderMath(expr.tex, expr.displayMode, scope);
-    return result.ok && result.html.includes(` id="${id}"`);
 }
