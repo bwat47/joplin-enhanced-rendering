@@ -14,7 +14,7 @@ export interface FencedBlock {
 const INFO_LANGUAGE_PATTERN = /^\s*(\S+)/;
 
 /**
- * Strips up to `indent` characters of leading indentation matching `prefix` from each line.
+ * Strips leading indentation matching `prefix` from each line.
  * Used for fenced code blocks indented inside list items.
  *
  * Examples:
