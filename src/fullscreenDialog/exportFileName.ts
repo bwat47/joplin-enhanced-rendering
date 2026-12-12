@@ -1,9 +1,6 @@
 import type { FullscreenContentKind } from '../contentScriptMessages';
+import { CONTENT_KIND_TEXT } from './contentKind';
 
-const FALLBACK_FILE_NAMES: Record<FullscreenContentKind, string> = {
-    mermaid: 'mermaid-diagram',
-    abc: 'sheet-music',
-};
 const MAX_FILE_NAME_LENGTH = 100;
 
 // Characters that Windows, macOS, or Linux reject in file names, e.g. `/` and `?` in `A/B?`,
@@ -25,5 +22,5 @@ export function diagramFileName(noteTitle: string | undefined, kind: FullscreenC
         // Windows drops trailing dots, and a name made only of dots is not a real file name.
         .replace(/\.+$/, '')
         .trim();
-    return name || FALLBACK_FILE_NAMES[kind];
+    return name || CONTENT_KIND_TEXT[kind].fallbackFileName;
 }

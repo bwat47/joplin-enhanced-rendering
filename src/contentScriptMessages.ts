@@ -29,7 +29,8 @@ function isMessageObject(message: unknown): message is Record<string, unknown> {
     return typeof message === 'object' && message !== null;
 }
 
-function isFullscreenContentKind(value: unknown): value is FullscreenContentKind {
+/** Narrows an untyped value to a {@link FullscreenContentKind}. */
+export function isFullscreenContentKind(value: unknown): value is FullscreenContentKind {
     return value === 'mermaid' || value === 'abc';
 }
 

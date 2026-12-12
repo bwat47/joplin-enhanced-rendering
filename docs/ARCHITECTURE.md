@@ -82,6 +82,8 @@ On desktop the dialog toolbar has an Export menu: Save as SVG, Save as PNG, Copy
 | `src/peleTheme.ts`                         | Pele CSS variables mapped to Joplin theme variables, plus fixed light/dark export colors.                |
 | `src/fullscreenDialog/dialog.ts`           | Creates and opens the full-screen diagram dialog.                                                        |
 | `src/fullscreenDialog/dialogHtml.ts`       | Dialog markup: toolbar, viewport, and themed diagram stage.                                              |
+| `src/fullscreenDialog/contentKind.ts`      | Per-kind (Mermaid/ABC) labels and fallback file names, and parsing the kind from untrusted input.        |
+| `src/fullscreenDialog/escapeAttribute.ts`  | HTML attribute escaping shared by the dialog markup and export HTML.                                     |
 | `src/fullscreenDialog/panZoom.ts`          | Webview script for panning and zooming the diagram.                                                      |
 | `src/fullscreenDialog/panZoomMath.ts`      | Pure fit, zoom, pinch, and wheel geometry.                                                               |
 | `src/fullscreenDialog/exportMenu.ts`       | Webview script for the dialog's Export menu (desktop only).                                              |

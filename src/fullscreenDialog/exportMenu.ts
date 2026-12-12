@@ -9,10 +9,11 @@
  * dialog HTML for the next diagram. Export options arrive as data attributes on the viewer root.
  */
 
-import type { FullscreenContentKind } from '../contentScriptMessages';
 import { parseExportOptions, type ExportAppearance } from '../exportOptions';
 import { logger } from '../logger';
 import { peleThemeColors } from '../peleTheme';
+import { CONTENT_KIND_TEXT, parseContentKind } from './contentKind';
+import { escapeAttribute } from './escapeAttribute';
 import type { CopyDiagramHtmlMessage, CopyDiagramHtmlResult } from './exportMessage';
 import { canvasToPngBlob, fitPngScale, rasterizeSvg } from './rasterize';
 import { buildStandaloneSvg, svgDataUrl, type StandaloneSvg } from './standaloneSvg';
@@ -54,10 +55,6 @@ function exportColors(appearance: ExportAppearance, stage: HTMLElement): Record<
     return colors;
 }
 
-function escapeAttribute(value: string): string {
-    return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
 function exportTarget(root: HTMLElement): ExportTarget | null {
     const stage = root.querySelector<HTMLElement>('.er-fullscreen__stage');
     const svg = stage?.querySelector<SVGSVGElement>(':scope > svg');
@@ -65,19 +62,18 @@ function exportTarget(root: HTMLElement): ExportTarget | null {
         return null;
     }
 
-    const kind: FullscreenContentKind = root.dataset.contentKind === 'abc' ? 'abc' : 'mermaid';
+    const text = CONTENT_KIND_TEXT[parseContentKind(root.dataset.contentKind)];
     const options = parseExportOptions(root.dataset.exportAppearance, root.dataset.exportPngScale);
     const colors = exportColors(options.appearance, stage);
     // `color` resolves `currentColor`, used by ABC notation and Pele icons, outside the dialog.
     const standalone = buildStandaloneSvg(svg, { ...colors, color: colors['--pele-fg']! });
-    const fallbackFileName = kind === 'abc' ? 'sheet-music' : 'mermaid-diagram';
-    const alt = kind === 'abc' ? svg.getAttribute('aria-label') || 'Sheet music' : 'Mermaid diagram';
 
     return {
         root,
         standalone,
-        fileName: root.dataset.exportFileName || fallbackFileName,
-        alt,
+        fileName: root.dataset.exportFileName || text.fallbackFileName,
+        // abcjs labels scores with their title; Pele SVGs carry no `aria-label`.
+        alt: svg.getAttribute('aria-label') || text.label,
         pngScale: options.pngScale,
     };
 }

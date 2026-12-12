@@ -1,19 +1,11 @@
 import type { FullscreenContentKind } from '../contentScriptMessages';
 import type { ExportOptions } from '../exportOptions';
 import { peleThemeVariables } from '../peleTheme';
+import { CONTENT_KIND_TEXT } from './contentKind';
+import { escapeAttribute } from './escapeAttribute';
 
 const HINT = 'Drag to pan · Scroll or pinch to zoom · Double-click to fit';
 const EXPORT_MENU_ID = 'er-fullscreen-export-menu';
-
-const VIEWPORT_LABELS: Record<FullscreenContentKind, string> = {
-    mermaid: 'Mermaid diagram',
-    abc: 'Sheet music',
-};
-
-const EXPORT_BUTTON_LABELS: Record<FullscreenContentKind, string> = {
-    mermaid: 'Export diagram',
-    abc: 'Export sheet music',
-};
 
 /** Export settings for the dialog's Export menu, or omitted where export is unavailable. */
 export interface DialogExportConfig {
@@ -33,10 +25,6 @@ export interface FullscreenDialogContent {
     exportConfig: DialogExportConfig | null;
 }
 
-function escapeAttribute(value: string): string {
-    return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
 function toolButton(action: string, label: string, text: string): string {
     return `<button type="button" class="er-fullscreen__tool" data-action="${action}" title="${label}" aria-label="${label}">${text}</button>`;
 }
@@ -47,7 +35,7 @@ function exportMenuItem(action: string, text: string): string {
 
 /** Export button plus its popover menu, which handles toggling, outside clicks, and Escape. */
 function exportMenu(kind: FullscreenContentKind): string {
-    const label = EXPORT_BUTTON_LABELS[kind];
+    const label = CONTENT_KIND_TEXT[kind].exportLabel;
     return `<button type="button" class="er-fullscreen__tool er-fullscreen__export" popovertarget="${EXPORT_MENU_ID}" title="${label}" aria-label="${label}">Export</button>
         <div id="${EXPORT_MENU_ID}" class="er-fullscreen__menu" popover>
             ${exportMenuItem('save-svg', 'Save as SVG…')}
@@ -89,7 +77,7 @@ export function renderFullscreenDialogHtml({
         ${toolButton('fit', 'Fit to window', 'Fit')}
         ${exportConfig ? exportMenu(kind) : ''}
     </div>
-    <div class="er-fullscreen__viewport" role="img" aria-label="${VIEWPORT_LABELS[kind]}" style="${themeStyle}">
+    <div class="er-fullscreen__viewport" role="img" aria-label="${CONTENT_KIND_TEXT[kind].label}" style="${themeStyle}">
         <div class="er-fullscreen__stage">${svg}</div>
     </div>
 </div>`;
