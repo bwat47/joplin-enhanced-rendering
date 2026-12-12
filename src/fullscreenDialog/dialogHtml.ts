@@ -61,20 +61,10 @@ function exportAttributes({ options, fileName }: DialogExportConfig): string {
     return ` data-export-appearance="${options.appearance}" data-export-png-scale="${options.pngScale}" data-export-file-name="${escapeAttribute(fileName)}"`;
 }
 
-function stageThemeStyle(kind: FullscreenContentKind, dark: boolean): string {
-    const peleVars = peleThemeVariables(dark);
-    if (kind === 'abc') {
-        return `color: ${peleVars['--pele-fg']}`;
-    }
-    return Object.entries(peleVars)
-        .map(([name, value]) => `${name}: ${value}`)
-        .join('; ');
-}
-
 /**
  * Builds the full-screen viewer markup around a Pele or abcjs SVG.
  *
- * Theme variables are set inline on the stage so the dialog colors the content the same way the
+ * Theme variables are inherited from the viewport so the dialog colors the content the same way the
  * editor does. `openId` makes each opening's markup unique, so Joplin always replaces the DOM and
  * the pan/zoom script starts from a fresh, fitted view. The Export menu and its options are
  * included only when `exportConfig` is set.
@@ -86,7 +76,9 @@ export function renderFullscreenDialogHtml({
     openId,
     exportConfig,
 }: FullscreenDialogContent): string {
-    const themeStyle = stageThemeStyle(kind, dark);
+    const themeStyle = Object.entries(peleThemeVariables(dark))
+        .map(([name, value]) => `${name}: ${value}`)
+        .join('; ');
 
     return `<div class="er-fullscreen" data-open-id="${openId}" data-content-kind="${kind}"${exportConfig ? exportAttributes(exportConfig) : ''}>
     <div class="er-fullscreen__toolbar">
@@ -97,8 +89,8 @@ export function renderFullscreenDialogHtml({
         ${toolButton('fit', 'Fit to window', 'Fit')}
         ${exportConfig ? exportMenu(kind) : ''}
     </div>
-    <div class="er-fullscreen__viewport" role="img" aria-label="${VIEWPORT_LABELS[kind]}">
-        <div class="er-fullscreen__stage" style="${themeStyle}">${svg}</div>
+    <div class="er-fullscreen__viewport" role="img" aria-label="${VIEWPORT_LABELS[kind]}" style="${themeStyle}">
+        <div class="er-fullscreen__stage">${svg}</div>
     </div>
 </div>`;
 }

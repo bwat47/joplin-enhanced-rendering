@@ -35,8 +35,8 @@ interface ExportTarget {
 }
 
 /**
- * Pele color values for an export. `current` reads the variables the dialog resolved from Joplin's
- * theme on the stage, falling back to the light palette for any it couldn't resolve.
+ * Pele color values for an export. `current` reads the variables the stage inherits from the
+ * viewport, resolved from Joplin's theme, falling back to the light palette for any it couldn't resolve.
  */
 function exportColors(appearance: ExportAppearance, stage: HTMLElement): Record<string, string> {
     if (appearance !== 'current') {
@@ -54,35 +54,11 @@ function exportColors(appearance: ExportAppearance, stage: HTMLElement): Record<
     return colors;
 }
 
-function isOpaqueCssColor(value: string): boolean {
-    return Boolean(value) && value !== 'transparent' && value !== 'rgba(0, 0, 0, 0)';
-}
-
-function buildAbcStandaloneSvg(
-    svg: SVGSVGElement,
-    appearance: ExportAppearance,
-    stage: HTMLElement,
-    viewport: HTMLElement | null
-): StandaloneSvg {
-    if (appearance !== 'current') {
-        const palette = peleThemeColors(appearance === 'dark');
-        return buildStandaloneSvg(svg, { color: palette['--pele-fg']! }, palette['--pele-bg']);
-    }
-
-    const lightPalette = peleThemeColors(false);
-    const stageColor = getComputedStyle(stage).color.trim();
-    const viewportBg = viewport ? getComputedStyle(viewport).backgroundColor.trim() : '';
-    const color = isOpaqueCssColor(stageColor) ? stageColor : lightPalette['--pele-fg']!;
-    const background = isOpaqueCssColor(viewportBg) ? viewportBg : lightPalette['--pele-bg']!;
-    return buildStandaloneSvg(svg, { color }, background);
-}
-
 function escapeAttribute(value: string): string {
     return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function exportTarget(root: HTMLElement): ExportTarget | null {
-    const viewport = root.querySelector<HTMLElement>('.er-fullscreen__viewport');
     const stage = root.querySelector<HTMLElement>('.er-fullscreen__stage');
     const svg = stage?.querySelector<SVGSVGElement>(':scope > svg');
     if (!stage || !svg) {
@@ -91,10 +67,9 @@ function exportTarget(root: HTMLElement): ExportTarget | null {
 
     const kind: FullscreenContentKind = root.dataset.contentKind === 'abc' ? 'abc' : 'mermaid';
     const options = parseExportOptions(root.dataset.exportAppearance, root.dataset.exportPngScale);
-    const standalone =
-        kind === 'abc'
-            ? buildAbcStandaloneSvg(svg, options.appearance, stage, viewport)
-            : buildStandaloneSvg(svg, exportColors(options.appearance, stage));
+    const colors = exportColors(options.appearance, stage);
+    // `color` resolves `currentColor`, used by ABC notation and Pele icons, outside the dialog.
+    const standalone = buildStandaloneSvg(svg, { ...colors, color: colors['--pele-fg']! });
     const fallbackFileName = kind === 'abc' ? 'sheet-music' : 'mermaid-diagram';
     const alt = kind === 'abc' ? svg.getAttribute('aria-label') || 'Sheet music' : 'Mermaid diagram';
 

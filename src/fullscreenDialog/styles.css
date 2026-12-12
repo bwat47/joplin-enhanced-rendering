@@ -1,5 +1,5 @@
 /*
- * Full-screen Mermaid diagram dialog styles.
+ * Full-screen diagram and sheet music dialog styles.
  *
  * Colors come from Joplin's theme variables, each with a literal fallback in case a variable is
  * missing.
@@ -66,7 +66,8 @@
 }
 
 .er-fullscreen__viewport {
-    background: var(--joplin-background-color, #ffffff);
+    background: var(--pele-bg, var(--joplin-background-color, #ffffff));
+    color: var(--pele-fg, var(--joplin-color, #1f1f1f));
     border: 1px solid var(--joplin-divider-color, #dddddd);
     border-radius: 4px;
     cursor: grab;

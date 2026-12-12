@@ -7,22 +7,22 @@ function mount(html: string): HTMLElement {
 }
 
 describe('renderFullscreenDialogHtml', () => {
-    it('places the SVG on a stage themed with Pele variables', () => {
+    it('places the SVG on a stage inside the themed viewport', () => {
         const root = mount(
             renderFullscreenDialogHtml({ svg: '<svg class="pele"></svg>', dark: false, openId: 1, exportConfig: null })
         );
-        const stage = root.querySelector<HTMLElement>('.er-fullscreen__viewport > .er-fullscreen__stage');
+        const viewport = root.querySelector<HTMLElement>('.er-fullscreen__viewport');
 
-        expect(stage?.querySelector('svg.pele')).not.toBeNull();
-        expect(stage?.style.getPropertyValue('--pele-bg')).toBe('var(--joplin-background-color, #ffffff)');
+        expect(viewport?.querySelector('.er-fullscreen__stage > svg.pele')).not.toBeNull();
+        expect(viewport?.style.getPropertyValue('--pele-bg')).toBe('var(--joplin-background-color, #ffffff)');
     });
 
     it('uses dark fallbacks for dark themes', () => {
-        const stage = mount(
+        const viewport = mount(
             renderFullscreenDialogHtml({ svg: '<svg></svg>', dark: true, openId: 1, exportConfig: null })
-        ).querySelector<HTMLElement>('.er-fullscreen__stage');
+        ).querySelector<HTMLElement>('.er-fullscreen__viewport');
 
-        expect(stage?.style.getPropertyValue('--pele-bg')).toBe('var(--joplin-background-color, #1d2024)');
+        expect(viewport?.style.getPropertyValue('--pele-bg')).toBe('var(--joplin-background-color, #1d2024)');
     });
 
     it('renders zoom controls and a unique root per opening', () => {
@@ -72,7 +72,7 @@ describe('renderFullscreenDialogHtml', () => {
         ]);
     });
 
-    it('themes and labels ABC sheet music without Pele variables', () => {
+    it('themes and labels ABC sheet music with the shared palette', () => {
         const html = renderFullscreenDialogHtml({
             svg: '<svg fill="currentColor"></svg>',
             dark: true,
@@ -82,12 +82,11 @@ describe('renderFullscreenDialogHtml', () => {
         });
         const root = mount(html).querySelector<HTMLElement>('.er-fullscreen')!;
         const viewport = root.querySelector<HTMLElement>('.er-fullscreen__viewport')!;
-        const stage = root.querySelector<HTMLElement>('.er-fullscreen__stage')!;
 
         expect(root.dataset.contentKind).toBe('abc');
         expect(viewport.getAttribute('aria-label')).toBe('Sheet music');
-        expect(stage.style.color).toBe('var(--joplin-color, #dddddd)');
-        expect(stage.style.getPropertyValue('--pele-bg')).toBe('');
+        expect(viewport.style.getPropertyValue('--pele-fg')).toBe('var(--joplin-color, #dddddd)');
+        expect(viewport.style.getPropertyValue('--pele-bg')).toBe('var(--joplin-background-color, #1d2024)');
         expect(root.querySelector('.er-fullscreen__export')?.getAttribute('aria-label')).toBe('Export sheet music');
     });
 });

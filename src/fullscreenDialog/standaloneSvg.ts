@@ -49,14 +49,10 @@ function viewBox(svg: SVGSVGElement): Box | null {
  * Clones an SVG with concrete style declarations (e.g. Pele `--pele-*` color variables or `color`
  * for `currentColor` ABC notation) and an opaque background, then serializes it as standalone XML.
  *
- * @param colors CSS declarations to append to the SVG root's `style` attribute.
- * @param backgroundColor Opaque background fill color; defaults to `colors['--pele-bg']` or `#ffffff`.
+ * @param colors CSS declarations to append to the SVG root's `style` attribute; `--pele-bg` also
+ *   fills the background (`#ffffff` when absent).
  */
-export function buildStandaloneSvg(
-    source: SVGSVGElement,
-    colors: Record<string, string>,
-    backgroundColor = colors['--pele-bg'] ?? '#ffffff'
-): StandaloneSvg {
+export function buildStandaloneSvg(source: SVGSVGElement, colors: Record<string, string>): StandaloneSvg {
     const svg = source.cloneNode(true) as SVGSVGElement;
     const box = viewBox(svg);
     const width = positiveNumber(svg.getAttribute('width')) ?? box?.width ?? 0;
@@ -72,7 +68,7 @@ export function buildStandaloneSvg(
     background.setAttribute('y', String(area.y));
     background.setAttribute('width', String(area.width));
     background.setAttribute('height', String(area.height));
-    background.setAttribute('fill', backgroundColor);
+    background.setAttribute('fill', colors['--pele-bg'] ?? '#ffffff');
     svg.insertBefore(background, svg.firstChild);
 
     // XML serialization keeps the output well-formed (self-closed elements, XML namespaces), which

@@ -12,13 +12,23 @@ const SVG =
     '<foreignObject x="50" y="10" width="40" height="30"><math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math></foreignObject>' +
     '</svg>';
 
+const ABC_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" aria-label="Sheet Music for &quot;Cooley\'s&quot;" viewBox="0 0 100 50" width="100" height="50">' +
+    '<rect x="10" y="10" width="30" height="30" fill="currentColor"/></svg>';
+
 const postMessage = vi.fn<(message: unknown) => Promise<unknown>>();
 const downloads: { name: string; href: string }[] = [];
 
-function mountDialog(appearance: ExportAppearance, pngScale = 2, svg = SVG, kind: 'mermaid' | 'abc' = 'mermaid'): void {
+function mountDialog(
+    appearance: ExportAppearance,
+    pngScale = 2,
+    svg = SVG,
+    kind: 'mermaid' | 'abc' = 'mermaid',
+    dark = false
+): void {
     document.body.innerHTML = renderFullscreenDialogHtml({
         svg,
-        dark: false,
+        dark,
         kind,
         openId: 1,
         exportConfig: { options: { appearance, pngScale }, fileName: 'My note' },
@@ -173,12 +183,36 @@ describe('full-screen export menu (browser)', () => {
         }
     });
 
+    it.each<{ theme: string; joplinVars: Record<string, string>; foreground: number[]; background: number[] }>([
+        {
+            theme: 'custom',
+            joplinVars: { '--joplin-color': 'rgb(100, 120, 140)', '--joplin-background-color': 'rgb(1, 2, 3)' },
+            foreground: [100, 120, 140],
+            background: [1, 2, 3],
+        },
+        { theme: 'dark fallback', joplinVars: {}, foreground: [221, 221, 221], background: [29, 32, 36] },
+    ])('matches ABC exports to the $theme viewport colors', async ({ joplinVars, foreground, background }) => {
+        mountDialog('current', 1, ABC_SVG, 'abc', true);
+        const root = document.querySelector<HTMLElement>('.er-fullscreen')!;
+        const fg = `rgb(${foreground.join(', ')})`;
+        const bg = `rgb(${background.join(', ')})`;
+        for (const [name, value] of Object.entries(joplinVars)) {
+            root.style.setProperty(name, value);
+        }
+        const viewport = root.querySelector('.er-fullscreen__viewport')!;
+        expect(getComputedStyle(viewport).backgroundColor).toBe(bg);
+        expect(getComputedStyle(viewport.querySelector('rect')!).fill).toBe(fg);
+
+        await chooseExport('save-svg');
+        const { blob } = await nextDownload();
+        const image = await decodeImage(URL.createObjectURL(blob));
+        expect(pixel(image, 1, 1)).toEqual([...background, 255]);
+        expect(pixel(image, 25, 25)).toEqual([...foreground, 255]);
+    });
+
     it('exports ABC sheet music with foreground color, background, and sheet music alt text', async () => {
-        const abcSvg =
-            '<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" aria-label="Sheet Music for &quot;Cooley\'s&quot;" viewBox="0 0 100 50" width="100" height="50">' +
-            '<rect x="10" y="10" width="30" height="30" fill="currentColor"/></svg>';
         postMessage.mockResolvedValue({ ok: true });
-        mountDialog('dark', 2, abcSvg, 'abc');
+        mountDialog('dark', 2, ABC_SVG, 'abc');
         await chooseExport('copy-html-svg');
 
         const img = await copiedHtml();
