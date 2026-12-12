@@ -97,6 +97,17 @@ describe('AbcWidget', () => {
         expect(document.body.children).toHaveLength(0);
     });
 
+    it('keeps notation paths themeable when block options specify a foreground color', () => {
+        const source = `{ foregroundColor: '#ffffff' }\n---\n${TUNE}`;
+        const { dom, cleanup } = mountWidget(new AbcWidget(source, 7));
+        try {
+            expect(dom.querySelector('path[fill="currentColor"]')).not.toBeNull();
+            expect(dom.querySelector('[fill="#ffffff"], [stroke="#ffffff"]')).toBeNull();
+        } finally {
+            cleanup();
+        }
+    });
+
     it('applies per-block JSON5 options before --- and normalizes scale and responsive', () => {
         const source = `{ staffwidth: 300, scale: 0.5, responsive: 'resize', oneSvgPerLine: true }\n---\n${TUNE}\nGABc d2 cB|`;
         const { dom, cleanup } = mountWidget(new AbcWidget(source, 7));

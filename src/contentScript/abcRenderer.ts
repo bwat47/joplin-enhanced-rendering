@@ -171,8 +171,9 @@ function renderAbcSource(source: string, doc: Document): AbcRenderResult {
     doc.body.appendChild(container);
     try {
         const renderOptions: AbcVisualParams = {
-            foregroundColor: 'currentColor',
             ...parsed.options,
+            // Let the editor theme and export palette control the notation color.
+            foregroundColor: 'currentColor',
             // Keep the full score in one SVG for scale-to-fit, full-screen viewing, and export.
             oneSvgPerLine: false,
         };
