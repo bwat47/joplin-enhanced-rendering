@@ -1,8 +1,9 @@
 import { WidgetType, type EditorView } from '@codemirror/view';
 
 import { createFullscreenButton } from '../shared/fullscreenButton';
-import { HEIGHT_CACHE_SIZE, LruCache } from '../shared/lruCache';
+import { LruCache } from '../shared/lruCache';
 import { attachWidgetInteraction } from '../shared/widgetInteraction';
+import { BLOCK_WIDGET_PADDING_PX, HEIGHT_CACHE_SIZE } from '../shared/widgetMetrics';
 import {
     clearMermaidRenderCache,
     normalizeMaxWidth,
@@ -14,7 +15,6 @@ import {
 
 // The full-screen dialog shows one diagram in its own document, so a fixed ID prefix is unique there.
 const FULLSCREEN_ID_PREFIX = 'er-fs-';
-const MERMAID_WIDGET_PADDING_PX = 16;
 
 // Last rendered widget height per source at any width, used to estimate off-screen diagrams
 // whose render at the current width has not happened yet.
@@ -29,7 +29,7 @@ export function clearMermaidWidgetCache(renderCacheSize?: number): void {
 }
 
 function widgetHeight(result: MermaidRenderResult): number {
-    return result.ok ? Math.ceil(result.height) + MERMAID_WIDGET_PADDING_PX : -1;
+    return result.ok ? Math.ceil(result.height) + BLOCK_WIDGET_PADDING_PX : -1;
 }
 
 function renderResultsEqual(previous: MermaidRenderResult | null, next: MermaidRenderResult): boolean {

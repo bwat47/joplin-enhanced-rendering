@@ -1,7 +1,8 @@
 import { WidgetType, type EditorView } from '@codemirror/view';
 
-import { HEIGHT_CACHE_SIZE, LruCache } from '../shared/lruCache';
+import { LruCache } from '../shared/lruCache';
 import { attachWidgetInteraction } from '../shared/widgetInteraction';
+import { HEIGHT_CACHE_SIZE } from '../shared/widgetMetrics';
 import { attachMathLinkHandler } from './mathLinks';
 import { EMPTY_MACRO_SCOPE, type MathMacroScope } from './mathMacros';
 import { clearMathRenderCache, renderMath, scopedKey, type MathRenderResult } from './mathRenderer';

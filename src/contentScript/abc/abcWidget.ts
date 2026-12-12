@@ -1,13 +1,12 @@
 import { WidgetType, type EditorView } from '@codemirror/view';
 
 import { createFullscreenButton } from '../shared/fullscreenButton';
-import { HEIGHT_CACHE_SIZE, LruCache } from '../shared/lruCache';
+import { LruCache } from '../shared/lruCache';
 import { attachWidgetInteraction } from '../shared/widgetInteraction';
+import { BLOCK_WIDGET_PADDING_PX, HEIGHT_CACHE_SIZE } from '../shared/widgetMetrics';
 import { clearAbcRenderCache, peekAbcRender, renderAbcSource, type AbcRenderResult } from './abcRenderer';
 
 type AbcSize = { width: number; height: number };
-
-const ABC_WIDGET_PADDING_PX = 16;
 
 // Natural SVG size per source, kept after the render cache evicts an entry so off-screen tunes
 // can still be estimated at the current width.
@@ -30,7 +29,7 @@ function widgetHeight({ width, height }: AbcSize, maxWidth: number | undefined):
     }
 
     const scale = maxWidth !== undefined && width > 0 ? Math.min(1, maxWidth / width) : 1;
-    return Math.ceil(height * scale) + ABC_WIDGET_PADDING_PX;
+    return Math.ceil(height * scale) + BLOCK_WIDGET_PADDING_PX;
 }
 
 /**

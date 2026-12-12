@@ -89,6 +89,7 @@ On desktop the dialog toolbar has an Export menu: Save as SVG, Save as PNG, Copy
 | `src/contentScript/shared/lruCache.ts`            | Bounded LRU cache used by the render and height caches.                                                   |
 | `src/contentScript/shared/pointerRevealFreeze.ts` | Freezes reveal/collapse state during pointer drag gestures and checks which ranges the selection reveals. |
 | `src/contentScript/shared/widgetInteraction.ts`   | Click-to-edit for rendered widgets and the pointer guard for read-only previews.                          |
+| `src/contentScript/shared/widgetMetrics.ts`       | Shared widget height-cache capacity and vertical padding estimate for block widgets.                      |
 | `src/mathLinkUrl.ts`                              | URL allowlists for math links, shared by the content script and the plugin.                               |
 | `src/contentScriptMessages.ts`                    | Content script → plugin messages (diagram full screen, math links).                                       |
 | `src/peleTheme.ts`                                | Pele CSS variables mapped to Joplin theme variables, plus fixed light/dark export colors.                 |
