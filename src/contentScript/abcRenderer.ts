@@ -148,6 +148,10 @@ function normalizeAbcSvg(svg: SVGSVGElement): { width: number; height: number } 
  * 800×200 score in a 400px bucket is estimated at `100 + padding`.
  */
 function widgetHeight({ width, height }: AbcSize, maxWidth: number | undefined): number {
+    if (height <= 0) {
+        return -1;
+    }
+
     const scale = maxWidth !== undefined && width > 0 ? Math.min(1, maxWidth / width) : 1;
     return Math.ceil(height * scale) + ABC_WIDGET_PADDING_PX;
 }
@@ -246,7 +250,7 @@ export class AbcWidget extends WidgetType {
     private render(doc: Document): AbcRenderResult {
         if (!this.renderedResult) {
             this.renderedResult = renderAbcSource(this.source, doc);
-            if (this.renderedResult.ok) {
+            if (this.renderedResult.ok && this.renderedResult.height > 0) {
                 const { width, height } = this.renderedResult;
                 lastKnownSizes.set(this.source, { width, height });
             }
