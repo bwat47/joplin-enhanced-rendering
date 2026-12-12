@@ -34,6 +34,8 @@ describe('AbcWidget', () => {
             expect(svg?.getAttribute('fill')).toBe('currentColor');
             expect(svg?.getAttribute('viewBox')).toMatch(/^0 0 \d+(\.\d+)? \d+(\.\d+)?$/);
             expect(svg?.querySelectorAll('path').length).toBeGreaterThan(0);
+            // abcjs's drag-editing stylesheet is dead in serialized output and would apply document-wide.
+            expect(svg?.querySelector('style')).toBeNull();
             expect(dom.getAttribute('aria-label')).toBe('Rendered ABC sheet music');
             expect(widget.estimatedHeight).toBeGreaterThan(16);
         } finally {

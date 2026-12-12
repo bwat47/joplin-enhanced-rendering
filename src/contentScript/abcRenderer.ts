@@ -89,8 +89,16 @@ function positiveNumber(value: string | null): number {
  * Ensures the SVG has explicit `xmlns`, `width`, `height`, and `viewBox`, moving any `abcjs` CSS
  * `transform: scale(...)` into the SVG viewport so scale-to-fit CSS and standalone export work
  * consistently.
+ *
+ * Also drops the `<style>` abcjs always inserts for drag editing (`.abcjs-dragging-in-progress`).
+ * Serialization discards abcjs's listeners, so the rule can never match, and a `<style>` in inline
+ * SVG applies to the whole editor document.
  */
 function normalizeAbcSvg(svg: SVGSVGElement): { width: number; height: number } {
+    for (const style of svg.querySelectorAll(':scope > style')) {
+        style.remove();
+    }
+
     if (!svg.getAttribute('xmlns')) {
         svg.setAttribute('xmlns', SVG_NS);
     }
