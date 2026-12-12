@@ -15,7 +15,8 @@
         { "src": "images/mermaid.png", "label": "Mermaid rendering" },
         { "src": "images/mermaid-editing.png", "label": "Mermaid editing with preview" },
         { "src": "images/mermaid-fullscreen.png", "label": "Mermaid fullscreen dialog" },
-        { "src": "images/math.png", "label": "Math rendering" }
+        { "src": "images/math.png", "label": "Math rendering" },
+        { "src": "images/abc.png", "label": "ABC rendering" }
     ],
     "promo_tile": {
         "src": "images/promo_tile.png",
