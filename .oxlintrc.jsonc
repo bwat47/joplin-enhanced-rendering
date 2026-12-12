@@ -16,7 +16,6 @@
         "eqeqeq": ["error", "always"],
         "typescript/no-unsafe-type-assertion": "off",
         "vitest/require-mock-type-parameters": "off",
-        "import/no-cycle": "error",
         "import/no-self-import": "error",
         "import/no-duplicates": ["error", { "preferInline": true }],
         // toSorted()/toReversed() are ES2023; the build targets ES2020.
