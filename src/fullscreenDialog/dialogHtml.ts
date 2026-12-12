@@ -18,8 +18,8 @@ export interface FullscreenDialogContent {
     /** Trusted Pele or abcjs SVG markup. */
     svg: string;
     dark: boolean;
-    /** Selects dialog labeling, theming, and export recoloring. Defaults to `'mermaid'`. */
-    kind?: FullscreenContentKind;
+    /** Selects the dialog's labels and the export file name and alt-text fallbacks. */
+    kind: FullscreenContentKind;
     /** Makes each opening's markup unique; see {@link renderFullscreenDialogHtml}. */
     openId: number;
     exportConfig: DialogExportConfig | null;
@@ -57,13 +57,7 @@ function exportAttributes({ options, fileName }: DialogExportConfig): string {
  * the pan/zoom script starts from a fresh, fitted view. The Export menu and its options are
  * included only when `exportConfig` is set.
  */
-export function renderFullscreenDialogHtml({
-    svg,
-    dark,
-    kind = 'mermaid',
-    openId,
-    exportConfig,
-}: FullscreenDialogContent): string {
+export function renderFullscreenDialogHtml({ svg, dark, kind, openId, exportConfig }: FullscreenDialogContent): string {
     const themeStyle = Object.entries(peleThemeVariables(dark))
         .map(([name, value]) => `${name}: ${value}`)
         .join('; ');

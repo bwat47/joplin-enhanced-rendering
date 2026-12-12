@@ -86,7 +86,7 @@ function attachTapHandler(element: HTMLElement, onTap: () => void): void {
 export function createFullscreenButton(
     view: EditorView,
     renderSvg: () => string | null,
-    kind: FullscreenContentKind = 'mermaid'
+    kind: FullscreenContentKind
 ): HTMLButtonElement | null {
     const handler = view.state.facet(fullscreenHandler);
     if (!handler) {

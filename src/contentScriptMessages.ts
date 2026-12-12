@@ -15,7 +15,7 @@ export interface OpenFullscreenMessage {
     svg: string;
     /** Whether the editor uses a dark theme, selecting the dialog's theme fallbacks. */
     dark: boolean;
-    /** Selects dialog labeling, theming, and export recoloring. */
+    /** Selects the dialog's labels and the export file name and alt-text fallbacks. */
     kind: FullscreenContentKind;
 }
 

@@ -13,7 +13,7 @@ const INVALID_FILE_NAME_CHARACTERS = /[<>:"/\\|?*\u0000-\u001f]/g;
  * title. Falls back to `mermaid-diagram` or `sheet-music` when the title is empty or only contains
  * invalid characters.
  */
-export function diagramFileName(noteTitle: string | undefined, kind: FullscreenContentKind = 'mermaid'): string {
+export function diagramFileName(noteTitle: string | undefined, kind: FullscreenContentKind): string {
     const name = (noteTitle ?? '')
         .replace(INVALID_FILE_NAME_CHARACTERS, ' ')
         .replace(/\s+/g, ' ')
