@@ -4,26 +4,25 @@ import { Decoration, EditorView, type DecorationSet, type WidgetType } from '@co
 
 import { AbcWidget } from '../abc/abcWidget';
 import { extractBlockMath } from '../math/mathExtraction';
-import { EMPTY_MACRO_SCOPE, getMathMacroScope, type MathMacroScope } from '../math/mathMacros';
+import { getMathMacroScope, type MathMacroScope } from '../math/mathMacros';
 import { MathWidget } from '../math/mathWidget';
 import { MermaidWidget } from '../mermaid/mermaidWidget';
 import { getRevealSelection, hasRevealSelectionChanged, rangeIntersectsSelection } from '../shared/pointerRevealFreeze';
 import { getBlockMaxWidth, hasBlockMaxWidthChanged } from './blockWidth';
 import { extractFencedBlock, type FencedBlock } from './fencedBlock';
 
-type BlockKind = FencedBlock['language'] | 'math';
-
-interface BlockEntry {
-    readonly kind: BlockKind;
+interface BlockEntryBase {
     readonly source: string;
     readonly replaceFrom: number;
     readonly replaceTo: number;
     readonly editOffset: number;
-    /** Global KaTeX macros defined before the block; always empty for fenced blocks. */
-    readonly macroScope: MathMacroScope;
     /** False while the selection reveals the block's source. */
     readonly rendered: boolean;
 }
+
+type BlockEntry =
+    | (BlockEntryBase & { readonly kind: FencedBlock['language'] })
+    | (BlockEntryBase & { readonly kind: 'math'; readonly macroScope: MathMacroScope });
 
 interface BlockRenderingState {
     readonly blocks: readonly BlockEntry[];
@@ -38,16 +37,16 @@ interface BlockRenderingState {
  * output, and CodeMirror keeps the mounted DOM when a new widget is `eq` to the old one.
  */
 function createBlockDecoration(block: BlockEntry, maxWidth: number | null): Range<Decoration> {
-    const { kind, source, rendered } = block;
+    const { source, rendered } = block;
     const editOffset = rendered ? block.editOffset : 0;
     const preview = !rendered;
     let widget: WidgetType;
-    if (kind === 'mermaid') {
-        widget = new MermaidWidget(source, editOffset, maxWidth ?? undefined, preview);
-    } else if (kind === 'abc') {
-        widget = new AbcWidget(source, editOffset, maxWidth ?? undefined, preview);
-    } else {
+    if (block.kind === 'math') {
         widget = new MathWidget(source, true, editOffset, preview, block.macroScope);
+    } else if (block.kind === 'mermaid') {
+        widget = new MermaidWidget(source, editOffset, maxWidth ?? undefined, preview);
+    } else {
+        widget = new AbcWidget(source, editOffset, maxWidth ?? undefined, preview);
     }
 
     return rendered
@@ -63,24 +62,21 @@ function createBlockState(blocks: readonly BlockEntry[], maxWidth: number | null
 function collectBlocks(state: EditorState): BlockEntry[] {
     const blocks: BlockEntry[] = [];
     const revealSelection = getRevealSelection(state);
-    const addBlock = (
-        kind: BlockKind,
-        source: string,
-        replaceFrom: number,
-        replaceTo: number,
-        editOffset: number,
-        macroScope = EMPTY_MACRO_SCOPE
-    ) => {
-        const rendered = !rangeIntersectsSelection(revealSelection, replaceFrom, replaceTo);
-        blocks.push({ kind, source, replaceFrom, replaceTo, editOffset, macroScope, rendered });
-    };
+    const isRendered = (from: number, to: number): boolean => !rangeIntersectsSelection(revealSelection, from, to);
 
     syntaxTree(state).iterate({
         enter(node) {
             if (node.name === 'FencedCode') {
                 const block = extractFencedBlock(state, node);
                 if (block) {
-                    addBlock(block.language, block.source, block.replaceFrom, block.replaceTo, block.editOffset);
+                    blocks.push({
+                        kind: block.language,
+                        source: block.source,
+                        replaceFrom: block.replaceFrom,
+                        replaceTo: block.replaceTo,
+                        editOffset: block.editOffset,
+                        rendered: isRendered(block.replaceFrom, block.replaceTo),
+                    });
                 }
                 return false;
             }
@@ -88,8 +84,15 @@ function collectBlocks(state: EditorState): BlockEntry[] {
             if (node.name === 'BlockMath') {
                 const expr = extractBlockMath(state, node);
                 if (expr) {
-                    const macroScope = getMathMacroScope(state, expr.from);
-                    addBlock('math', expr.tex, expr.replaceFrom, expr.replaceTo, expr.editOffset, macroScope);
+                    blocks.push({
+                        kind: 'math',
+                        source: expr.tex,
+                        replaceFrom: expr.replaceFrom,
+                        replaceTo: expr.replaceTo,
+                        editOffset: expr.editOffset,
+                        macroScope: getMathMacroScope(state, expr.from),
+                        rendered: isRendered(expr.replaceFrom, expr.replaceTo),
+                    });
                 }
                 return false;
             }
