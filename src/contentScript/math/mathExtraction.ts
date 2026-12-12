@@ -14,6 +14,24 @@ export interface MathExpression {
 const INLINE_MATH_NODE = 'InlineMath';
 const BLOCK_MATH_NODE = 'BlockMath';
 
+/** Returns true if `name` is Joplin's Lezer `InlineMath` or `BlockMath` node. */
+export function isMathNode(name: string): boolean {
+    return name === INLINE_MATH_NODE || name === BLOCK_MATH_NODE;
+}
+
+/**
+ * Extracts either an inline `$...$` or display `$$...$$` expression from a Lezer math node.
+ */
+export function extractMath(state: EditorState, node: SyntaxNodeRef): MathExpression | null {
+    if (node.name === INLINE_MATH_NODE) {
+        return extractInlineMath(state, node);
+    }
+    if (node.name === BLOCK_MATH_NODE) {
+        return extractBlockMath(state, node);
+    }
+    return null;
+}
+
 /**
  * Extracts a single-line `$...$` expression from Joplin's Lezer `InlineMath` node.
  */

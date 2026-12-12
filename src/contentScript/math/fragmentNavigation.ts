@@ -5,7 +5,7 @@ import type { SyntaxNodeRef } from '@lezer/common';
 
 import { logger } from '../../logger';
 import { getHeadingTitle, isHeadingNode, slugifyHeading } from './headingSlug';
-import { extractBlockMath, extractInlineMath } from './mathExtraction';
+import { extractMath, isMathNode } from './mathExtraction';
 import { mathFragmentNavigator } from './mathLinks';
 import { getMathMacroScope, type MathMacroScope } from './mathMacros';
 import { mathHasHtmlId } from './mathRenderer';
@@ -37,7 +37,7 @@ function mayDefineHtmlId(tex: string, scope: MathMacroScope): boolean {
 
 /** Returns where `node` should scroll to if it is math whose rendered output has the `id`. */
 function findMathTarget(state: EditorState, node: SyntaxNodeRef, id: string): number | null {
-    const expr = node.name === 'InlineMath' ? extractInlineMath(state, node) : extractBlockMath(state, node);
+    const expr = extractMath(state, node);
     if (!expr) {
         return null;
     }
@@ -78,7 +78,7 @@ export function findFragmentTarget(state: EditorState, id: string): number | nul
                 return undefined;
             }
 
-            if (node.name === 'InlineMath' || node.name === 'BlockMath') {
+            if (isMathNode(node.name)) {
                 target = findMathTarget(state, node, id);
                 return false;
             }

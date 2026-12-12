@@ -1,7 +1,7 @@
 import { syntaxTree } from '@codemirror/language';
 import { StateField, type EditorState, type Extension } from '@codemirror/state';
 
-import { extractBlockMath, extractInlineMath } from './mathExtraction';
+import { extractMath, isMathNode } from './mathExtraction';
 
 /**
  * Global macro definitions (`\gdef`, `\xdef`, `\global\def`, ...) that precede a math expression.
@@ -39,7 +39,7 @@ function collectScopeBoundaries(state: EditorState): readonly ScopeBoundary[] {
 
     syntaxTree(state).iterate({
         enter(node) {
-            if (node.name !== 'InlineMath' && node.name !== 'BlockMath') {
+            if (!isMathNode(node.name)) {
                 return undefined;
             }
 
@@ -47,7 +47,7 @@ function collectScopeBoundaries(state: EditorState): readonly ScopeBoundary[] {
                 return false;
             }
 
-            const expr = node.name === 'InlineMath' ? extractInlineMath(state, node) : extractBlockMath(state, node);
+            const expr = extractMath(state, node);
             if (expr) {
                 const definitions = [...scope.definitions, expr.tex];
                 scope = { key: definitions.join(KEY_SEPARATOR), definitions };
