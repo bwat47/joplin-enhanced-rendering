@@ -22,13 +22,17 @@ function createState(doc: string, anchor = 0, extensions: Extension[] = DEFAULT_
     return state.update({}).state;
 }
 
-/** Moves the caret to the start of `line` as vertical cursor motion does, with a goal column. */
-function moveVertically(state: EditorState, line: number, userEvent = 'select'): number {
-    const pos = state.doc.line(line).from;
+/** Moves the caret vertically to `pos` as vertical cursor motion does, with a goal column. */
+function moveVerticallyToPos(state: EditorState, pos: number, userEvent = 'select'): number {
     return state.update({
         selection: EditorSelection.create([EditorSelection.cursor(pos, 0, undefined, 0)]),
         userEvent,
     }).state.selection.main.head;
+}
+
+/** Moves the caret to the start of `line` as vertical cursor motion does, with a goal column. */
+function moveVertically(state: EditorState, line: number, userEvent = 'select'): number {
+    return moveVerticallyToPos(state, state.doc.line(line).from, userEvent);
 }
 
 describe('blockNavigationFilter', () => {
@@ -100,6 +104,45 @@ describe('blockNavigationFilter', () => {
         it('leaves a move that stops between blocks of the run alone', () => {
             const state = createState(doc, 0);
             expect(moveVertically(state, 6)).toBe(state.doc.line(6).from);
+        });
+    });
+
+    describe('document boundaries', () => {
+        it('enters a final block at its start when moving down to document end', () => {
+            const doc = `Top\n${MERMAID}`;
+            const state = createState(doc, 0);
+            expect(moveVerticallyToPos(state, doc.length)).toBe(doc.indexOf(MERMAID));
+        });
+
+        it('enters the first block of a final adjacent run when moving down to document end', () => {
+            const doc = `Top\n${MERMAID}\n${MATH}`;
+            const state = createState(doc, 0);
+            expect(moveVerticallyToPos(state, doc.length)).toBe(doc.indexOf(MERMAID));
+        });
+
+        it('leaves a move landing on the final closing line before document end alone', () => {
+            const doc = `Top\n${MERMAID}`;
+            const state = createState(doc, 0);
+            const closingLineStart = state.doc.line(state.doc.lines).from;
+            expect(moveVerticallyToPos(state, closingLineStart)).toBe(closingLineStart);
+        });
+
+        it('enters a leading block at its end when moving up to document start', () => {
+            const doc = `${MERMAID}\nBottom`;
+            const state = createState(doc, doc.indexOf('Bottom'));
+            expect(moveVerticallyToPos(state, 0)).toBe(MERMAID.length);
+        });
+
+        it('enters the last block of a leading adjacent run when moving up to document start', () => {
+            const doc = `${MERMAID}\n${MATH}\nBottom`;
+            const state = createState(doc, doc.indexOf('Bottom'));
+            expect(moveVerticallyToPos(state, 0)).toBe(doc.indexOf(MATH) + MATH.length);
+        });
+
+        it('leaves a move landing on the leading opening line after document start alone', () => {
+            const doc = `${MERMAID}\nBottom`;
+            const state = createState(doc, doc.indexOf('Bottom'));
+            expect(moveVerticallyToPos(state, 1)).toBe(1);
         });
     });
 

@@ -282,6 +282,27 @@ describe('enhancedRenderingExtension (browser)', () => {
         expect(blockKatex!.getBoundingClientRect().height).toBeGreaterThan(15);
     });
 
+    it('lands on the opening fence with ArrowDown for both middle and final ABC blocks', async () => {
+        const block = '```abc\nX: 1\nT: Chorus\nK:G\nGGAA|\n```';
+        const doc = `Test1:\n\n${block}\n\nTest2:\n\n${block}`;
+        const first = doc.indexOf(block);
+        const last = doc.lastIndexOf(block);
+        const view = track(createBrowserView(doc, first - 1));
+        await nextFrames();
+
+        cursorLineDown(view);
+        expect(view.state.selection.main.head).toBe(first);
+
+        view.dispatch({ selection: { anchor: last - 1 } });
+        await nextFrames();
+        cursorLineDown(view);
+        expect(view.state.selection.main.head).toBe(last);
+
+        view.dispatch({ selection: { anchor: last - 1 } });
+        cursorDocEnd(view);
+        expect(view.state.selection.main.head).toBe(doc.length);
+    });
+
     it('reveals a Mermaid block when moving the cursor into it with ArrowDown or ArrowUp', () => {
         const doc = 'Line above\n```mermaid\nflowchart LR\n  A --> B\n```\nLine below';
         const view = track(createBrowserView(doc, 0));

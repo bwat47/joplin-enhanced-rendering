@@ -25,41 +25,50 @@ function collectBlockLineSpans(doc: Text, blocks: readonly RenderedBlockSpan[]):
 
 /**
  * Moving down from `oldLine` skips the run of adjacent blocks starting on the next line when it
- * lands on the line after the run; the cursor then enters the run's first block at its start.
+ * lands on the line after the run (or at document end when the run ends the document); the cursor
+ * then enters the run's first block at its start.
  */
-function findDownwardEntryPos(spans: readonly BlockLineSpan[], oldLine: number, newLine: number): number | null {
+function findDownwardEntryPos(
+    spans: readonly BlockLineSpan[],
+    oldLine: number,
+    newLine: number,
+    atDocEnd: boolean
+): number | null {
     const firstIndex = spans.findIndex((span) => span.startLine === oldLine + 1);
     if (firstIndex === -1) {
         return null;
     }
 
-    let endLine = spans[firstIndex]!.endLine;
+    const first = spans[firstIndex]!;
+    let endLine = first.endLine;
     for (let i = firstIndex + 1; i < spans.length && spans[i]!.startLine === endLine + 1; i++) {
         endLine = spans[i]!.endLine;
     }
 
-    return newLine === endLine + 1 ? spans[firstIndex]!.from : null;
+    // With no line after the run, ArrowDown lands at the end of the closing fence.
+    return newLine === endLine + 1 || (atDocEnd && newLine === endLine) ? first.from : null;
 }
 
 /** Mirror of {@link findDownwardEntryPos}: enters the run's last block at its end. */
-function findUpwardEntryPos(spans: readonly BlockLineSpan[], oldLine: number, newLine: number): number | null {
+function findUpwardEntryPos(
+    spans: readonly BlockLineSpan[],
+    oldLine: number,
+    newLine: number,
+    atDocStart: boolean
+): number | null {
     const lastIndex = spans.findIndex((span) => span.endLine === oldLine - 1);
     if (lastIndex === -1) {
         return null;
     }
 
-    let startLine = spans[lastIndex]!.startLine;
+    const last = spans[lastIndex]!;
+    let startLine = last.startLine;
     for (let i = lastIndex - 1; i >= 0 && spans[i]!.endLine === startLine - 1; i--) {
         startLine = spans[i]!.startLine;
     }
 
-    return newLine === startLine - 1 ? spans[lastIndex]!.to : null;
-}
-
-function findSkippedBlockEntryPos(spans: readonly BlockLineSpan[], oldLine: number, newLine: number): number | null {
-    return newLine > oldLine
-        ? findDownwardEntryPos(spans, oldLine, newLine)
-        : findUpwardEntryPos(spans, oldLine, newLine);
+    // With no line before the run, ArrowUp lands at the start of the opening fence.
+    return newLine === startLine - 1 || (atDocStart && newLine === startLine) ? last.to : null;
 }
 
 function findBoundaryClickEditPos(
@@ -103,7 +112,7 @@ function redirectBlockBoundaryClick(transaction: Transaction): TransactionSpec |
 
 /**
  * When keyboard vertical movement (ArrowDown/ArrowUp, Vim j/k) jumps a caret over rendered
- * blocks, lands it on the boundary of the nearest skipped block instead.
+ * blocks, redirects it into the nearest skipped block.
  */
 function redirectSkippedBlockSelection(transaction: Transaction): TransactionSpec | readonly TransactionSpec[] {
     if (
@@ -135,7 +144,10 @@ function redirectSkippedBlockSelection(transaction: Transaction): TransactionSpe
     }
 
     const spans = collectBlockLineSpans(doc, getRenderedBlockSpans(transaction.startState));
-    const entryPos = findSkippedBlockEntryPos(spans, oldLine, newLine);
+    const entryPos =
+        newLine > oldLine
+            ? findDownwardEntryPos(spans, oldLine, newLine, newSelection.main.head === doc.length)
+            : findUpwardEntryPos(spans, oldLine, newLine, newSelection.main.head === 0);
     if (entryPos === null) {
         return transaction;
     }
@@ -145,7 +157,7 @@ function redirectSkippedBlockSelection(transaction: Transaction): TransactionSpe
 
 /**
  * Lets the cursor enter rendered blocks, which are otherwise atomic `block: true` widgets:
- * - Keyboard vertical movement that would jump completely over a block lands on its boundary,
+ * - Keyboard vertical movement that would skip a block enters it,
  *   so it expands into raw Markdown for editing.
  * - A pointer click that leaves the cursor on a block's boundary moves it to the block's
  *   first source line.
