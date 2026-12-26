@@ -41,7 +41,9 @@ async function chooseExport(action: string): Promise<void> {
 }
 
 async function nextDownload(): Promise<{ name: string; blob: Blob }> {
-    await vi.waitFor(() => expect(downloads).toHaveLength(1));
+    // Chromium encodes canvas.toBlob() PNGs in an idle task with a 1s start deadline. After a
+    // Playwright click, headless Chromium may give no idle period, so encoding waits the full second.
+    await vi.waitFor(() => expect(downloads).toHaveLength(1), { timeout: 3000 });
     const { name, href } = downloads[0]!;
     return { name, blob: await (await fetch(href)).blob() };
 }
