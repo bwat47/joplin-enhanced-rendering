@@ -70,6 +70,7 @@ describe('fullscreenDialog', () => {
         await second;
         expect(dialogs.setHtml).toHaveBeenCalledTimes(1);
         expect(dialogs.open).toHaveBeenCalledTimes(1);
+        expect(dialogs.setHtml.mock.calls[0]?.[1]).toContain('<svg>1</svg>');
 
         resolveOpen();
         await first;
@@ -78,6 +79,7 @@ describe('fullscreenDialog', () => {
         await openFullscreenDialog({ type: 'openFullscreen', svg: '<svg>3</svg>', dark: true, kind: 'mermaid' });
         expect(dialogs.setHtml).toHaveBeenCalledTimes(2);
         expect(dialogs.open).toHaveBeenCalledTimes(2);
+        expect(dialogs.setHtml.mock.calls[1]?.[1]).toContain('<svg>3</svg>');
     });
 
     it('leaves out the Export menu when export is disabled', async () => {

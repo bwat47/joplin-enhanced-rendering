@@ -61,7 +61,8 @@ describe('MermaidWidget', () => {
     it('renders $$...$$ math labels inside Mermaid diagrams via KaTeX MathML', () => {
         const { dom } = mount('flowchart LR\n  A["$$x^2 + y^2 = z^2$$"] --> B["$$\\frac{a}{b}$$"]');
 
-        expect(dom.querySelector('.pele-math math')).not.toBeNull();
+        expect(dom.querySelectorAll('.pele-math math')).toHaveLength(2);
+        expect(dom.querySelector('.pele-math mfrac')).not.toBeNull();
     });
 
     it('falls back gracefully when a Mermaid diagram contains invalid math', () => {
